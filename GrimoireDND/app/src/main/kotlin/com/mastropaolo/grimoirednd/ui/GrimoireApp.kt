@@ -43,7 +43,8 @@ private enum class TabletTab(val label: String, val icon: ImageVector) {
     TABLETOP("Tavolo", Icons.Outlined.Dashboard),
     SPELLS("Grimorio", Icons.Outlined.AutoAwesome),
     FEATURES("Tratti", Icons.AutoMirrored.Outlined.MenuBook),
-    INVENTORY("Zaino & Storia", Icons.Outlined.Backpack)
+    INVENTORY("Zaino & Storia", Icons.Outlined.Backpack),
+    MAPS("Mappe", Icons.Outlined.Map)
 }
 
 private enum class ExportTarget { SINGLE_CHARACTER, FULL_VAULT }
@@ -87,6 +88,15 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
                     viewModel.importFromJson(text)
                 }
             }
+        }
+    }
+
+    var pendingImportMapUri by remember { mutableStateOf<Uri?>(null) }
+    val importMapLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            pendingImportMapUri = uri
         }
     }
 
@@ -156,8 +166,26 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
             },
             onTriggerImport = {
                 importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-            }
+            },
+            onSelectMap = viewModel::selectMap,
+            onSetPartyLocation = viewModel::setPartyLocation,
+            onAddMapPin = viewModel::addMapPin,
+            onDeleteMapPin = viewModel::deleteMapPin,
+            onTriggerImportMap = {
+                importMapLauncher.launch(arrayOf("image/*"))
+            },
+            onDeleteCustomMap = viewModel::deleteCustomMap
         )
+
+        pendingImportMapUri?.let { uri ->
+            ImportMapNameDialog(
+                onConfirm = { mapName, subtitle ->
+                    viewModel.importCustomMap(uri, mapName, subtitle)
+                    pendingImportMapUri = null
+                },
+                onDismiss = { pendingImportMapUri = null }
+            )
+        }
     }
 }
 
@@ -209,9 +237,16 @@ fun GrimoireMainScreen(
     onClearStatusMessage: () -> Unit,
     onTriggerExportSingle: () -> Unit,
     onTriggerExportVault: () -> Unit,
-    onTriggerImport: () -> Unit
+    onTriggerImport: () -> Unit,
+    onSelectMap: (String) -> Unit,
+    onSetPartyLocation: (String, Float, Float, String) -> Unit,
+    onAddMapPin: (String, String, String, Float, Float, Boolean) -> Unit,
+    onDeleteMapPin: (String, String) -> Unit,
+    onTriggerImportMap: () -> Unit,
+    onDeleteCustomMap: (String) -> Unit
 ) {
     var phoneTab by remember { mutableStateOf(PhoneTab.COMBAT) }
+    var phoneShowMaps by remember { mutableStateOf(false) }
     var tabletTab by remember { mutableStateOf(TabletTab.TABLETOP) }
 
     // Modals state
@@ -291,6 +326,15 @@ fun GrimoireMainScreen(
                         }
                     },
                     actions = {
+                        if (!isTablet) {
+                            IconButton(onClick = { phoneShowMaps = !phoneShowMaps }) {
+                                Icon(
+                                    Icons.Outlined.Map,
+                                    contentDescription = "Mappe",
+                                    tint = if (phoneShowMaps) MaterialTheme.colorScheme.primary else LocalContentColor.current
+                                )
+                            }
+                        }
                         IconButton(onClick = { showDiceDialog = true }) {
                             Icon(Icons.Outlined.Casino, contentDescription = "Lancia dadi")
                         }
@@ -314,8 +358,11 @@ fun GrimoireMainScreen(
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         PhoneTab.entries.forEach { tab ->
                             NavigationBarItem(
-                                selected = phoneTab == tab,
-                                onClick = { phoneTab = tab },
+                                selected = !phoneShowMaps && phoneTab == tab,
+                                onClick = {
+                                    phoneShowMaps = false
+                                    phoneTab = tab
+                                },
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
                                 label = { Text(tab.label, maxLines = 1) }
                             )
@@ -541,9 +588,39 @@ fun GrimoireMainScreen(
                                             .padding(16.dp)
                                     )
                                 }
+                                TabletTab.MAPS -> {
+                                    MapsSectionContent(
+                                        maps = state.vault.maps,
+                                        activeMap = state.activeMap,
+                                        darkTheme = state.vault.darkTheme,
+                                        onSelectMap = onSelectMap,
+                                        onSetPartyLocation = onSetPartyLocation,
+                                        onAddPin = onAddMapPin,
+                                        onDeletePin = onDeleteMapPin,
+                                        onTriggerImportMap = onTriggerImportMap,
+                                        onDeleteCustomMap = onDeleteCustomMap,
+                                        modifier = Modifier.padding(14.dp)
+                                    )
+                                }
                             }
                         }
                     }
+                } else if (phoneShowMaps) {
+                    MapsSectionContent(
+                        maps = state.vault.maps,
+                        activeMap = state.activeMap,
+                        darkTheme = state.vault.darkTheme,
+                        onSelectMap = onSelectMap,
+                        onSetPartyLocation = onSetPartyLocation,
+                        onAddPin = onAddMapPin,
+                        onDeletePin = onDeleteMapPin,
+                        onTriggerImportMap = onTriggerImportMap,
+                        onDeleteCustomMap = onDeleteCustomMap,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
                 } else {
                     // Smartphone single-column tabbed view
                     Box(
@@ -907,13 +984,57 @@ private fun RollResultBanner(
     }
 }
 
+@Composable
+private fun ImportMapNameDialog(
+    onConfirm: (name: String, subtitle: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var subtitle by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Importa Mappa Locale") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "L'immagine verrà copiata in locale sul dispositivo e resterà disponibile 100% offline.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Nome della Mappa") },
+                    placeholder = { Text("Es. Waterdeep, Dungeon, Costa della Spada HD...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = subtitle,
+                    onValueChange = { subtitle = it },
+                    label = { Text("Regione / Note (opzionale)") },
+                    placeholder = { Text("Es. Forgotten Realms • Campagna") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(name.trim(), subtitle.trim()) }) { Text("Importa") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Annulla") }
+        }
+    )
+}
+
 @Preview(name = "Smartphone - Xam Warlock", widthDp = 412, heightDp = 915, showBackground = true)
 @Composable
 fun GrimoirePhonePreview() {
     val xam = SeedCharacters.createXamWarlock()
     val state = GrimoireUiState(
         isLoaded = true,
-        vault = GrimoireVault(activeCharacterId = xam.id, darkTheme = true, characters = listOf(xam, SeedCharacters.createCronoSorcerer()))
+        vault = GrimoireVault(activeCharacterId = xam.id, darkTheme = true, characters = listOf(xam, SeedCharacters.createCronoSorcerer()), maps = com.mastropaolo.grimoirednd.data.SeedMaps.defaultMaps())
     )
     GrimoireDnDTheme(darkTheme = true, accent = xam.accent) {
         GrimoireMainScreen(
@@ -931,7 +1052,10 @@ fun GrimoirePhonePreview() {
             onUpdateNotes = { _, _ -> }, onShortRest = { _, _ -> }, onLongRest = {},
             onChangeRollMode = {}, onRollD20 = { _, _ -> }, onRollFormula = { _, _ -> },
             onRollCustomDice = { _, _, _ -> }, onDismissRollBanner = {}, onClearStatusMessage = {},
-            onTriggerExportSingle = {}, onTriggerExportVault = {}, onTriggerImport = {}
+            onTriggerExportSingle = {}, onTriggerExportVault = {}, onTriggerImport = {},
+            onSelectMap = {}, onSetPartyLocation = { _, _, _, _ -> },
+            onAddMapPin = { _, _, _, _, _, _ -> }, onDeleteMapPin = { _, _ -> },
+            onTriggerImportMap = {}, onDeleteCustomMap = {}
         )
     }
 }
@@ -942,7 +1066,7 @@ fun GrimoireTabletPreview() {
     val crono = SeedCharacters.createCronoSorcerer()
     val state = GrimoireUiState(
         isLoaded = true,
-        vault = GrimoireVault(activeCharacterId = crono.id, darkTheme = true, characters = listOf(SeedCharacters.createXamWarlock(), crono))
+        vault = GrimoireVault(activeCharacterId = crono.id, darkTheme = true, characters = listOf(SeedCharacters.createXamWarlock(), crono), maps = com.mastropaolo.grimoirednd.data.SeedMaps.defaultMaps())
     )
     GrimoireDnDTheme(darkTheme = true, accent = crono.accent) {
         GrimoireMainScreen(
@@ -960,7 +1084,10 @@ fun GrimoireTabletPreview() {
             onUpdateNotes = { _, _ -> }, onShortRest = { _, _ -> }, onLongRest = {},
             onChangeRollMode = {}, onRollD20 = { _, _ -> }, onRollFormula = { _, _ -> },
             onRollCustomDice = { _, _, _ -> }, onDismissRollBanner = {}, onClearStatusMessage = {},
-            onTriggerExportSingle = {}, onTriggerExportVault = {}, onTriggerImport = {}
+            onTriggerExportSingle = {}, onTriggerExportVault = {}, onTriggerImport = {},
+            onSelectMap = {}, onSetPartyLocation = { _, _, _, _ -> },
+            onAddMapPin = { _, _, _, _, _, _ -> }, onDeleteMapPin = { _, _ -> },
+            onTriggerImportMap = {}, onDeleteCustomMap = {}
         )
     }
 }

@@ -395,11 +395,33 @@ data class CharacterSheet(
 }
 
 @Serializable
+data class MapPin(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val note: String = "",
+    val normX: Float,
+    val normY: Float,
+    val isPartyLocation: Boolean = false
+)
+
+@Serializable
+data class WorldMapEntry(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val regionSubtitle: String = "",
+    val builtInKey: String? = null,
+    val localImagePath: String? = null,
+    val pins: List<MapPin> = emptyList()
+)
+
+@Serializable
 data class GrimoireVault(
     val version: Int = 2,
     val activeCharacterId: String? = null,
+    val activeMapId: String? = null,
     val darkTheme: Boolean = true,
-    val characters: List<CharacterSheet> = emptyList()
+    val characters: List<CharacterSheet> = emptyList(),
+    val maps: List<WorldMapEntry> = emptyList()
 )
 
 fun formatSigned(value: Int): String = if (value >= 0) "+$value" else value.toString()

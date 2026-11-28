@@ -1,8 +1,10 @@
 package com.mastropaolo.grimoirednd.data
 
 import android.content.Context
+import android.net.Uri
 import com.mastropaolo.grimoirednd.model.CharacterSheet
 import com.mastropaolo.grimoirednd.model.GrimoireVault
+import com.mastropaolo.grimoirednd.model.WorldMapEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -23,10 +25,13 @@ class CharacterRepository(private val context: Context) {
 
     suspend fun loadVault(): GrimoireVault = withContext(Dispatchers.IO) {
         if (!vaultFile.exists()) {
+            val defaultMaps = SeedMaps.defaultMaps()
             val seeded = GrimoireVault(
                 activeCharacterId = SeedCharacters.defaultCharacters().first().id,
+                activeMapId = defaultMaps.first().id,
                 darkTheme = true,
-                characters = SeedCharacters.defaultCharacters()
+                characters = SeedCharacters.defaultCharacters(),
+                maps = defaultMaps
             )
             saveVaultInternal(seeded)
             return@withContext seeded
@@ -101,6 +106,35 @@ class CharacterRepository(private val context: Context) {
             id = UUID.randomUUID().toString(),
             name = "${character.name} (Copia)"
         )
+
+    suspend fun importCustomMapImage(
+        uri: Uri,
+        name: String,
+        subtitle: String
+    ): Result<WorldMapEntry> = withContext(Dispatchers.IO) {
+        runCatching {
+            val mapsDir = File(context.filesDir, "maps").apply { mkdirs() }
+            val mapId = UUID.randomUUID().toString()
+            val destFile = File(mapsDir, "map_$mapId.img")
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                destFile.outputStream().use { output -> input.copyTo(output) }
+            } ?: error("Impossibile leggere l'immagine selezionata")
+            WorldMapEntry(
+                id = mapId,
+                name = name.ifBlank { "Mappa Personalizzata" },
+                regionSubtitle = subtitle.ifBlank { "Mappa importata in locale" },
+                builtInKey = null,
+                localImagePath = destFile.absolutePath,
+                pins = emptyList()
+            )
+        }
+    }
+
+    fun deleteCustomMapFile(localImagePath: String?) {
+        if (!localImagePath.isNullOrBlank()) {
+            runCatching { File(localImagePath).delete() }
+        }
+    }
 
     /**
      * Non-destructively updates preloaded seed characters with localized Italian labels,
@@ -195,6 +229,13 @@ class CharacterRepository(private val context: Context) {
                 inventory = char.inventory.copy(items = updatedItems)
             )
         }
-        return vault.copy(version = maxOf(vault.version, currentVersion), characters = updatedChars)
+        val ensuredMaps = if (vault.maps.isEmpty()) SeedMaps.defaultMaps() else vault.maps
+        val ensuredActiveMapId = vault.activeMapId ?: ensuredMaps.firstOrNull()?.id
+        return vault.copy(
+            version = maxOf(vault.version, currentVersion),
+            activeMapId = ensuredActiveMapId,
+            characters = updatedChars,
+            maps = ensuredMaps
+        )
     }
 }

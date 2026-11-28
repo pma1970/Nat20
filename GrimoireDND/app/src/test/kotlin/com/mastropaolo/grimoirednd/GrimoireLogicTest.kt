@@ -1,6 +1,7 @@
 package com.mastropaolo.grimoirednd
 
 import com.mastropaolo.grimoirednd.data.SeedCharacters
+import com.mastropaolo.grimoirednd.data.SeedMaps
 import com.mastropaolo.grimoirednd.model.*
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -114,5 +115,27 @@ class GrimoireLogicTest {
         val hit = DiceRoller.rollFormula("Attack", "+9", RollMode.ADVANTAGE)
         assertEquals(2, hit.rolls.size)
         assertEquals(hit.rolls.max() + 9, hit.total)
+    }
+
+    @Test
+    fun forgottenRealmsMapsAndPinsSerializeCleanly() {
+        val maps = SeedMaps.defaultMaps()
+        assertEquals(2, maps.size)
+        assertNotNull(SeedMaps.specFor(maps[0].builtInKey))
+        assertNotNull(SeedMaps.specFor(maps[1].builtInKey))
+        assertTrue(SeedMaps.specFor(SeedMaps.KEY_SWORD_COAST)!!.landmarks.any { it.name == "Waterdeep" })
+        assertTrue(SeedMaps.specFor(SeedMaps.KEY_FAERUN)!!.landmarks.any { it.name.contains("Cormyr") })
+
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val vault = GrimoireVault(
+            activeCharacterId = "xam-tiefling-warlock-10",
+            activeMapId = maps.first().id,
+            characters = SeedCharacters.defaultCharacters(),
+            maps = maps
+        )
+        val decoded = json.decodeFromString(GrimoireVault.serializer(), json.encodeToString(GrimoireVault.serializer(), vault))
+        assertEquals(2, decoded.maps.size)
+        assertEquals("Costa della Spada", decoded.maps[0].name)
+        assertTrue(decoded.maps[0].pins.any { it.isPartyLocation })
     }
 }

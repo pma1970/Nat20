@@ -16,10 +16,11 @@ trigger: always_on
   - `model/CharacterModels.kt` — Modello `@Serializable` completo (multiclasse, caratteristiche, TS, abilità con `NONE/HALF/PROFICIENT/EXPERTISE`, combattimento, attacchi, risorse personalizzate con recupero `SHORT_REST/LONG_REST/DAWN/MANUAL`, `PactMagicSlots`, `SpellSlotLevel`, `SpellEntry` con `damageFormula`, tratti/homebrew, inventario/peso, note, `applyShortRest()`, `applyLongRest()`).
   - `model/DiceRoller.kt` — Parser formule dadi (`1d20+9`, `1d10+5`, `8d6`, Vantaggio/Svantaggio, Nat 20 / Nat 1).
   - `data/SeedCharacters.kt` — Schede precaricate da `Warlock.pdf` (**Xam**, Tiefling Warlock 10 — The Fiend / Pact of the Tome) e `Sorcerer.pdf` (**Crono Lancetti**, Custom Lineage Sorcerer 10 — Clockwork Soul, inclusa storia personale), con descrizioni italiane complete e `damageFormula` su tutti i 58 incantesimi + template per creare nuovi PG.
-  - `data/CharacterRepository.kt` — Lettura/scrittura atomica di `grimoire_vault.json`, enrichment non distruttivo delle descrizioni seed esistenti, export/import JSON.
-  - `ui/GrimoireViewModel.kt` — Stato reattivo (`StateFlow<GrimoireUiState>`) e azioni da tavolo.
-  - `ui/GrimoireApp.kt` — Layout adattivo (`< 600 dp` Smartphone 5 tab + vitals strip; `600..839 dp` Tablet 2 colonne; `>= 840 dp` Tablet Vista Tavolo 3 colonne), SAF Export/Import JSON, banner tiri dadi.
-  - `ui/sections/StatsSection.kt`, `CombatSection.kt`, `SpellsSection.kt`, `FeaturesAndInventorySections.kt` — Sezioni UI con badge colorati `AZIONE BONUS` / `REAZIONE`, filtri rapidi nel Grimorio e nomi risorse/attacchi mai troncati.
+  - `data/SeedMaps.kt` — Mappe interattive offline dei **Forgotten Realms** (**Costa della Spada** e **Faerûn**) con punti di interesse cliccabili, segnalino *"Siamo qui"* e supporto per importare mappe locali (immagini PNG/JPG in `filesDir/maps/`).
+  - `data/CharacterRepository.kt` — Lettura/scrittura atomica di `grimoire_vault.json`, enrichment non distruttivo delle descrizioni seed esistenti, gestione mappe locali, export/import JSON.
+  - `ui/GrimoireViewModel.kt` — Stato reattivo (`StateFlow<GrimoireUiState>`) e azioni da tavolo (schede + mappe/pin).
+  - `ui/GrimoireApp.kt` — Layout adattivo (`< 600 dp` Smartphone 5 tab + vitals strip + icona Mappe; `600..839 dp` Tablet 2 colonne; `>= 840 dp` Tablet Vista Tavolo 3 colonne + voce `Mappe` nel menu sinistro), SAF Export/Import JSON e importazione mappe, banner tiri dadi.
+  - `ui/sections/StatsSection.kt`, `CombatSection.kt`, `SpellsSection.kt`, `FeaturesAndInventorySections.kt`, `MapsSection.kt` — Sezioni UI con badge colorati `AZIONE BONUS` / `REAZIONE`, filtri rapidi nel Grimorio, nomi risorse/attacchi mai troncati e visualizzatore mappe con pinch-to-zoom fino a 8× e pin.
   - `ui/dialogs/GrimoireDialogs.kt`, `ItemEditors.kt` — Lancia-dadi, Riposo Breve/Lungo, Archivio Personaggi, editor CRUD completi.
   - `app/src/test/.../GrimoireLogicTest.kt` — Test unitari su statistiche di Xam/Crono, pesi, riposi, round-trip JSON e dadi.
 

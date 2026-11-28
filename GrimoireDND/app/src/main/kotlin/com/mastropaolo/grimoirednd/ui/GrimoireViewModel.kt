@@ -1,6 +1,7 @@
 package com.mastropaolo.grimoirednd.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mastropaolo.grimoirednd.data.CharacterRepository
@@ -24,6 +25,10 @@ data class GrimoireUiState(
     val activeCharacter: CharacterSheet?
         get() = vault.characters.find { it.id == vault.activeCharacterId }
             ?: vault.characters.firstOrNull()
+
+    val activeMap: WorldMapEntry?
+        get() = vault.maps.find { it.id == vault.activeMapId }
+            ?: vault.maps.firstOrNull()
 }
 
 class GrimoireViewModel(application: Application) : AndroidViewModel(application) {
@@ -445,6 +450,95 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
                 latestRollBanner = result
             )
         }
+    }
+
+    // --- Maps & Pins ---
+
+    fun selectMap(mapId: String) {
+        val v = _uiState.value.vault
+        if (v.maps.any { it.id == mapId }) {
+            persistVault(v.copy(activeMapId = mapId))
+        }
+    }
+
+    fun setPartyLocation(mapId: String, normX: Float, normY: Float, locationLabel: String) {
+        val v = _uiState.value.vault
+        val cleanX = normX.coerceIn(0.01f, 0.99f)
+        val cleanY = normY.coerceIn(0.01f, 0.99f)
+        val title = if (locationLabel.isNotBlank()) "Gruppo ($locationLabel)" else "Siamo qui"
+        val updatedMaps = v.maps.map { map ->
+            if (map.id != mapId) map else {
+                val otherPins = map.pins.filterNot { it.isPartyLocation }
+                val partyPin = MapPin(
+                    id = map.pins.find { it.isPartyLocation }?.id ?: UUID.randomUUID().toString(),
+                    title = title,
+                    note = "Posizione attuale del gruppo sulla mappa.",
+                    normX = cleanX,
+                    normY = cleanY,
+                    isPartyLocation = true
+                )
+                map.copy(pins = listOf(partyPin) + otherPins)
+            }
+        }
+        persistVault(v.copy(maps = updatedMaps), statusMessage = "Posizione gruppo aggiornata")
+    }
+
+    fun addMapPin(mapId: String, title: String, note: String, normX: Float, normY: Float, isParty: Boolean) {
+        if (isParty) {
+            setPartyLocation(mapId, normX, normY, title)
+            return
+        }
+        val v = _uiState.value.vault
+        val newPin = MapPin(
+            title = title.ifBlank { "Segnaposto" },
+            note = note.trim(),
+            normX = normX.coerceIn(0.01f, 0.99f),
+            normY = normY.coerceIn(0.01f, 0.99f),
+            isPartyLocation = false
+        )
+        val updatedMaps = v.maps.map { map ->
+            if (map.id == mapId) map.copy(pins = map.pins + newPin) else map
+        }
+        persistVault(v.copy(maps = updatedMaps), statusMessage = "Aggiunto segnaposto: ${newPin.title}")
+    }
+
+    fun deleteMapPin(mapId: String, pinId: String) {
+        val v = _uiState.value.vault
+        val updatedMaps = v.maps.map { map ->
+            if (map.id == mapId) map.copy(pins = map.pins.filterNot { it.id == pinId }) else map
+        }
+        persistVault(v.copy(maps = updatedMaps), statusMessage = "Segnaposto rimosso")
+    }
+
+    fun importCustomMap(uri: Uri, name: String, subtitle: String) {
+        viewModelScope.launch {
+            repository.importCustomMapImage(uri, name, subtitle)
+                .onSuccess { newMap ->
+                    val v = _uiState.value.vault
+                    persistVault(
+                        v.copy(activeMapId = newMap.id, maps = v.maps + newMap),
+                        statusMessage = "Mappa \"${newMap.name}\" importata in locale"
+                    )
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(statusMessage = "Errore importazione mappa: ${err.message ?: "file non valido"}")
+                    }
+                }
+        }
+    }
+
+    fun deleteCustomMap(mapId: String) {
+        val v = _uiState.value.vault
+        val target = v.maps.find { it.id == mapId } ?: return
+        if (target.builtInKey != null) return
+        repository.deleteCustomMapFile(target.localImagePath)
+        val remaining = v.maps.filterNot { it.id == mapId }
+        val nextActive = if (v.activeMapId == mapId) remaining.firstOrNull()?.id else v.activeMapId
+        persistVault(
+            v.copy(activeMapId = nextActive, maps = remaining),
+            statusMessage = "Mappa \"${target.name}\" eliminata"
+        )
     }
 
     // --- JSON Export / Import ---
