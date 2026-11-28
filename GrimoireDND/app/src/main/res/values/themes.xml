@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="nat20_splash_bg">#131419</color>
 
-    <style name="Theme.GrimoireDnD" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.GrimoireDnD" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/nat20_splash_bg</item>
+        <item name="android:statusBarColor">#101218</item>
+        <item name="android:navigationBarColor">#101218</item>
+    </style>
 </resources>
