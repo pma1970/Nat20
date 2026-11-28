@@ -108,7 +108,7 @@ data class CombatStats(
     val armorClassNote: String = "",
     val initiativeOverride: Int? = null,
     val initiativeMisc: Int = 0,
-    val speedText: String = "30 ft. (9 m)",
+    val speedText: String = "9 m (30 ft.)",
     val maxHp: Int = 10,
     val currentHp: Int = 10,
     val tempHp: Int = 0,
@@ -170,9 +170,9 @@ data class SpellEntry(
     val source: String = "",
     val saveOrAttack: String = "",
     val castingTime: String = "1A",
-    val range: String = "Self",
+    val range: String = "Incantatore",
     val components: String = "V, S",
-    val duration: String = "Instantaneous",
+    val duration: String = "Istantanea",
     val concentration: Boolean = false,
     val ritual: Boolean = false,
     val prepared: Boolean = true,
@@ -210,7 +210,7 @@ data class ProficienciesBlock(
     val armor: String = "",
     val weapons: String = "",
     val tools: String = "",
-    val languages: String = "Common"
+    val languages: String = "Comune"
 )
 
 @Serializable
@@ -258,11 +258,11 @@ data class CharacterSheet(
     val background: String = "",
     val alignment: String = "",
     val faith: String = "",
-    val size: String = "Medium",
+    val size: String = "Media",
     val ruleset: RulesetEdition = RulesetEdition.HYBRID_HOMEBREW,
     val accent: CharacterAccent = CharacterAccent.ARCANE_VIOLET,
     val classes: List<CharacterClassEntry> = listOf(CharacterClassEntry(className = "Avventuriero", level = 1, hitDie = 8)),
-    val experienceText: String = "Milestone",
+    val experienceText: String = "Traguardi",
     val proficiencyBonusOverride: Int? = null,
     val heroicInspiration: Boolean = false,
     val abilityScores: Map<Ability, Int> = Ability.entries.associateWith { 10 },
@@ -396,7 +396,7 @@ data class CharacterSheet(
 
 @Serializable
 data class GrimoireVault(
-    val version: Int = 1,
+    val version: Int = 2,
     val activeCharacterId: String? = null,
     val darkTheme: Boolean = true,
     val characters: List<CharacterSheet> = emptyList()

@@ -420,7 +420,7 @@ private fun SkillRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${skill.nameEn} • ${skill.ability.shortIt}",
+                text = "${skill.ability.nameIt} (${skill.ability.shortIt})",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

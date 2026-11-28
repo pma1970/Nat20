@@ -351,7 +351,7 @@ fun EditAttackDialog(
                     OutlinedTextField(hitBonus, { hitBonus = it }, label = { Text("Colpire (es. +9)") }, singleLine = true, modifier = Modifier.weight(1f))
                     OutlinedTextField(damage, { damage = it }, label = { Text("Danni (es. 1d10+5)") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(damageType, { damageType = it }, label = { Text("Tipo danno (Force, Fire...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(damageType, { damageType = it }, label = { Text("Tipo danno (Forza, Fuoco, Perforanti...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AttackCategory.entries.forEach { cat ->
                         FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat.label, style = MaterialTheme.typography.labelSmall) })
@@ -469,9 +469,9 @@ fun EditSpellDialog(
     var source by remember { mutableStateOf(initial?.source ?: "") }
     var saveOrAttack by remember { mutableStateOf(initial?.saveOrAttack ?: "") }
     var castingTime by remember { mutableStateOf(initial?.castingTime ?: "1A") }
-    var range by remember { mutableStateOf(initial?.range ?: "60 ft.") }
+    var range by remember { mutableStateOf(initial?.range ?: "18 m (60 ft.)") }
     var components by remember { mutableStateOf(initial?.components ?: "V, S") }
-    var duration by remember { mutableStateOf(initial?.duration ?: "Instantaneous") }
+    var duration by remember { mutableStateOf(initial?.duration ?: "Istantanea") }
     var concentration by remember { mutableStateOf(initial?.concentration ?: false) }
     var ritual by remember { mutableStateOf(initial?.ritual ?: false) }
     var alwaysPrepared by remember { mutableStateOf(initial?.alwaysPrepared ?: false) }

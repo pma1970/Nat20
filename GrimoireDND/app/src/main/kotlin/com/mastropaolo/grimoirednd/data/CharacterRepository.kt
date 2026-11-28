@@ -103,22 +103,36 @@ class CharacterRepository(private val context: Context) {
         )
 
     /**
-     * Non-destructively fills in newly added Italian spell descriptions, damage formulas,
-     * and resource details for preloaded characters without overwriting user HP, slots, or edits.
+     * Non-destructively updates preloaded seed characters with localized Italian labels,
+     * spell metadata/descriptions, items, and attacks while preserving the player's live state
+     * (current HP, temp HP, hit dice spent, used spell slots, current resource counters, coins,
+     * custom notes, and any custom items/spells/features added by the user).
      */
     private fun enrichVaultWithSeedDetails(vault: GrimoireVault): GrimoireVault {
+        val currentVersion = 2
+        val forceLocalizationSync = vault.version < currentVersion
         val seedsById = SeedCharacters.defaultCharacters().associateBy { it.id }
+
         val updatedChars = vault.characters.map { char ->
             val seed = seedsById[char.id] ?: return@map char
             val seedSpellsById = seed.spellcasting?.spells?.associateBy { it.id }.orEmpty()
             val seedResById = seed.resources.associateBy { it.id }
+            val seedAttacksById = seed.attacks.associateBy { it.id }
+            val seedFeaturesById = seed.features.associateBy { it.id }
+            val seedItemsById = seed.inventory.items.associateBy { it.id }
 
             val updatedSpells = char.spellcasting?.let { sc ->
                 sc.copy(
+                    classLabel = if (forceLocalizationSync) seed.spellcasting?.classLabel ?: sc.classLabel else sc.classLabel,
                     spells = sc.spells.map { sp ->
                         val ssp = seedSpellsById[sp.id]
-                        if (ssp != null && sp.description.isBlank()) {
+                        if (ssp != null && (forceLocalizationSync || sp.description.isBlank())) {
                             sp.copy(
+                                source = ssp.source,
+                                saveOrAttack = ssp.saveOrAttack,
+                                castingTime = ssp.castingTime,
+                                range = ssp.range,
+                                duration = ssp.duration,
                                 notes = ssp.notes,
                                 description = ssp.description,
                                 damageFormula = ssp.damageFormula.ifBlank { sp.damageFormula }
@@ -127,14 +141,60 @@ class CharacterRepository(private val context: Context) {
                     }
                 )
             }
+
             val updatedResources = char.resources.map { r ->
                 val sr = seedResById[r.id]
-                if (sr != null && sr.description != r.description && r.description.length < sr.description.length) {
-                    r.copy(description = sr.description)
+                if (sr != null && (forceLocalizationSync || r.description.length < sr.description.length)) {
+                    r.copy(
+                        name = sr.name,
+                        category = sr.category,
+                        description = sr.description
+                    )
                 } else r
             }
-            char.copy(spellcasting = updatedSpells, resources = updatedResources)
+
+            if (!forceLocalizationSync) {
+                return@map char.copy(spellcasting = updatedSpells, resources = updatedResources)
+            }
+
+            val updatedClasses = char.classes.map { cls ->
+                val scls = seed.classes.find { it.id == cls.id }
+                if (scls != null) cls.copy(className = scls.className, subclassName = scls.subclassName) else cls
+            }
+            val updatedAttacks = char.attacks.map { atk ->
+                val satk = seedAttacksById[atk.id]
+                if (satk != null) atk.copy(name = satk.name, damageType = satk.damageType, notes = satk.notes) else atk
+            }
+            val updatedFeatures = char.features.map { f ->
+                val sf = seedFeaturesById[f.id]
+                if (sf != null) f.copy(name = sf.name, description = sf.description) else f
+            }
+            val updatedItems = char.inventory.items.map { item ->
+                val sitem = seedItemsById[item.id]
+                if (sitem != null) item.copy(name = sitem.name, notes = sitem.notes) else item
+            }
+
+            char.copy(
+                species = seed.species,
+                background = seed.background,
+                alignment = seed.alignment,
+                size = seed.size,
+                experienceText = seed.experienceText,
+                classes = updatedClasses,
+                savingThrowNotes = seed.savingThrowNotes,
+                combat = char.combat.copy(
+                    armorClassNote = seed.combat.armorClassNote,
+                    speedText = seed.combat.speedText,
+                    senses = seed.combat.senses
+                ),
+                attacks = updatedAttacks,
+                resources = updatedResources,
+                spellcasting = updatedSpells,
+                features = updatedFeatures,
+                proficiencies = seed.proficiencies,
+                inventory = char.inventory.copy(items = updatedItems)
+            )
         }
-        return vault.copy(characters = updatedChars)
+        return vault.copy(version = maxOf(vault.version, currentVersion), characters = updatedChars)
     }
 }
