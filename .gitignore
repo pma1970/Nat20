@@ -1,0 +1,26 @@
+# Android / Gradle build outputs & caches
+**/build/
+**/.gradle/
+**/local.properties
+**/*.apk
+**/*.aab
+**/*.ap_
+**/*.dex
+**/*.class
+*.hprof
+
+# IDE / Editor files
+.idea/
+*.iml
+.vscode/
+*.swp
+*~
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs & temporary files
+*.log
+*.tmp

@@ -1,0 +1,118 @@
+package com.mastropaolo.grimoirednd
+
+import com.mastropaolo.grimoirednd.data.SeedCharacters
+import com.mastropaolo.grimoirednd.model.*
+import kotlinx.serialization.json.Json
+import org.junit.Assert.*
+import org.junit.Test
+
+class GrimoireLogicTest {
+
+    @Test
+    fun xamWarlockStatsMatchPdf() {
+        val xam = SeedCharacters.createXamWarlock()
+        assertEquals(10, xam.totalLevel)
+        assertEquals(4, xam.proficiencyBonus)
+        assertEquals(-1, xam.abilityModifier(Ability.STR))
+        assertEquals(2, xam.abilityModifier(Ability.DEX))
+        assertEquals(5, xam.abilityModifier(Ability.CHA))
+        assertEquals(9, xam.savingThrowBonus(Ability.CHA))
+        assertEquals(4, xam.savingThrowBonus(Ability.WIS))
+        assertEquals(9, xam.skillBonus(Skill.DECEPTION))
+        assertEquals(9, xam.skillBonus(Skill.INTIMIDATION))
+        assertEquals(4, xam.skillBonus(Skill.ARCANA))
+        assertEquals(17, xam.spellSaveDc())
+        assertEquals(9, xam.spellAttackBonus())
+        assertEquals(73, xam.combat.maxHp)
+        assertEquals(14, xam.combat.armorClass)
+        assertEquals(2, xam.spellcasting?.pactMagic?.maxSlots)
+        assertEquals(5, xam.spellcasting?.pactMagic?.slotLevel)
+        assertEquals(951, xam.inventory.gp)
+        assertEquals(111.5, xam.inventory.totalWeightLb, 0.01)
+    }
+
+    @Test
+    fun cronoSorcererStatsMatchPdf() {
+        val crono = SeedCharacters.createCronoSorcerer()
+        assertEquals(10, crono.totalLevel)
+        assertEquals(4, crono.proficiencyBonus)
+        assertEquals(6, crono.savingThrowBonus(Ability.CON))
+        assertEquals(9, crono.savingThrowBonus(Ability.CHA))
+        assertEquals(9, crono.skillBonus(Skill.PERSUASION))
+        assertEquals(14, crono.passiveSkill(Skill.INSIGHT))
+        assertEquals(17, crono.spellSaveDc())
+        assertEquals(9, crono.spellAttackBonus())
+        assertEquals(62, crono.combat.maxHp)
+        assertEquals(12, crono.combat.armorClass)
+        assertEquals(25, crono.inventory.gp)
+        assertEquals(92.0, crono.inventory.totalWeightLb, 0.01)
+        assertTrue(crono.profile.backstory.contains("Crono Lancetti"))
+    }
+
+    @Test
+    fun shortRestRestoresWarlockPactSlotsAndShortRestResources() {
+        val xam = SeedCharacters.createXamWarlock()
+        val spent = xam.copy(
+            combat = xam.combat.copy(currentHp = 40),
+            spellcasting = xam.spellcasting!!.copy(
+                pactMagic = xam.spellcasting.pactMagic!!.copy(usedSlots = 2)
+            ),
+            resources = xam.resources.map {
+                if (it.id == "xam-res-luck" || it.id == "xam-res-protectors") it.copy(current = 0) else it
+            }
+        )
+        val rested = spent.applyShortRest(healAmount = 15, hitDiceUsedNow = 2)
+        assertEquals(55, rested.combat.currentHp)
+        assertEquals(8, rested.hitDiceAvailable)
+        assertEquals(2, rested.spellcasting?.pactMagic?.available)
+        // Dark One's Own Luck (SR) recovered, Gift of the Protectors (LR) stays 0
+        assertEquals(1, rested.resources.first { it.id == "xam-res-luck" }.current)
+        assertEquals(0, rested.resources.first { it.id == "xam-res-protectors" }.current)
+    }
+
+    @Test
+    fun longRestRestoresSorcererSlotsPointsAndResetsBastion() {
+        val crono = SeedCharacters.createCronoSorcerer()
+        val spent = crono.copy(
+            combat = crono.combat.copy(currentHp = 10, tempHp = 8, hitDiceSpent = 6, concentratingOn = "Haste"),
+            spellcasting = crono.spellcasting!!.copy(
+                standardSlots = crono.spellcasting.standardSlots.map { it.copy(usedSlots = it.maxSlots) }
+            ),
+            resources = crono.resources.map {
+                if (it.id == "crono-res-bastion") it.copy(current = 4) else it.copy(current = 0)
+            }
+        )
+        val rested = spent.applyLongRest()
+        assertEquals(62, rested.combat.currentHp)
+        assertEquals(0, rested.combat.tempHp)
+        assertNull(rested.combat.concentratingOn)
+        assertEquals(9, rested.hitDiceAvailable) // 6 spent - 5 recovered = 1 spent -> 9 available
+        assertTrue(rested.spellcasting!!.standardSlots.all { it.usedSlots == 0 })
+        assertEquals(10, rested.resources.first { it.id == "crono-res-sp" }.current)
+        assertEquals(0, rested.resources.first { it.id == "crono-res-bastion" }.current)
+    }
+
+    @Test
+    fun vaultJsonRoundTripPreservesAllCharacters() {
+        val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
+        val vault = GrimoireVault(
+            activeCharacterId = "xam-tiefling-warlock-10",
+            darkTheme = true,
+            characters = SeedCharacters.defaultCharacters()
+        )
+        val encoded = json.encodeToString(GrimoireVault.serializer(), vault)
+        val decoded = json.decodeFromString(GrimoireVault.serializer(), encoded)
+        assertEquals(2, decoded.characters.size)
+        assertEquals("Xam", decoded.characters[0].name)
+        assertEquals("Crono Lancetti", decoded.characters[1].name)
+    }
+
+    @Test
+    fun diceRollerHandlesFormulasAndModifiers() {
+        val res = DiceRoller.rollFormula("Eldritch Blast", "1d10+5")
+        assertTrue(res.total in 6..15)
+        val hit = DiceRoller.rollFormula("Attack", "+9", RollMode.ADVANTAGE)
+        assertEquals(2, hit.rolls.size)
+        assertEquals(hit.rolls.max() + 9, hit.total)
+    }
+}

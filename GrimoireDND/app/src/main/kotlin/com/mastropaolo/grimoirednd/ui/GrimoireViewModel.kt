@@ -1,0 +1,498 @@
+package com.mastropaolo.grimoirednd.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.mastropaolo.grimoirednd.data.CharacterRepository
+import com.mastropaolo.grimoirednd.data.SeedCharacters
+import com.mastropaolo.grimoirednd.model.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+data class GrimoireUiState(
+    val isLoaded: Boolean = false,
+    val vault: GrimoireVault = GrimoireVault(),
+    val rollHistory: List<DiceRollResult> = emptyList(),
+    val rollMode: RollMode = RollMode.NORMAL,
+    val latestRollBanner: DiceRollResult? = null,
+    val statusMessage: String? = null
+) {
+    val activeCharacter: CharacterSheet?
+        get() = vault.characters.find { it.id == vault.activeCharacterId }
+            ?: vault.characters.firstOrNull()
+}
+
+class GrimoireViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = CharacterRepository(application.applicationContext)
+
+    private val _uiState = MutableStateFlow(GrimoireUiState())
+    val uiState: StateFlow<GrimoireUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val loaded = repository.loadVault()
+            _uiState.update {
+                it.copy(
+                    isLoaded = true,
+                    vault = loaded
+                )
+            }
+        }
+    }
+
+    private fun persistVault(newVault: GrimoireVault, statusMessage: String? = null) {
+        _uiState.update { state ->
+            state.copy(
+                vault = newVault,
+                statusMessage = statusMessage ?: state.statusMessage
+            )
+        }
+        viewModelScope.launch {
+            repository.saveVault(newVault)
+        }
+    }
+
+    fun updateActiveCharacter(
+        statusMessage: String? = null,
+        transform: (CharacterSheet) -> CharacterSheet
+    ) {
+        val currentVault = _uiState.value.vault
+        val active = _uiState.value.activeCharacter ?: return
+        val updated = transform(active)
+        val newList = currentVault.characters.map { if (it.id == active.id) updated else it }
+        persistVault(currentVault.copy(characters = newList), statusMessage)
+    }
+
+    fun clearStatusMessage() {
+        _uiState.update { it.copy(statusMessage = null) }
+    }
+
+    fun clearRollBanner() {
+        _uiState.update { it.copy(latestRollBanner = null) }
+    }
+
+    fun toggleDarkTheme() {
+        val v = _uiState.value.vault
+        persistVault(v.copy(darkTheme = !v.darkTheme))
+    }
+
+    fun selectCharacter(id: String) {
+        val v = _uiState.value.vault
+        if (v.characters.any { it.id == id }) {
+            persistVault(v.copy(activeCharacterId = id))
+        }
+    }
+
+    fun createCharacter(
+        name: String,
+        species: String,
+        template: SeedCharacters.NewCharacterTemplate,
+        ruleset: RulesetEdition
+    ) {
+        val v = _uiState.value.vault
+        val created = SeedCharacters.createFromTemplate(
+            name = name,
+            species = species,
+            template = template,
+            ruleset = ruleset,
+            playerName = _uiState.value.activeCharacter?.playerName?.ifBlank { "MastroPaolo" } ?: "MastroPaolo"
+        )
+        persistVault(
+            v.copy(
+                activeCharacterId = created.id,
+                characters = v.characters + created
+            ),
+            statusMessage = "Creato ${created.name}"
+        )
+    }
+
+    fun duplicateCharacter(id: String) {
+        val v = _uiState.value.vault
+        val source = v.characters.find { it.id == id } ?: return
+        val copy = repository.duplicateCharacter(source)
+        persistVault(
+            v.copy(
+                activeCharacterId = copy.id,
+                characters = v.characters + copy
+            ),
+            statusMessage = "Duplicato ${copy.name}"
+        )
+    }
+
+    fun deleteCharacter(id: String) {
+        val v = _uiState.value.vault
+        if (v.characters.size <= 1) {
+            _uiState.update { it.copy(statusMessage = "Serve almeno un personaggio nell'archivio.") }
+            return
+        }
+        val remaining = v.characters.filterNot { it.id == id }
+        val newActive = if (v.activeCharacterId == id) remaining.first().id else v.activeCharacterId
+        persistVault(
+            v.copy(activeCharacterId = newActive, characters = remaining),
+            statusMessage = "Personaggio rimosso"
+        )
+    }
+
+    // --- Combat & Vitals ---
+
+    fun adjustHp(delta: Int) {
+        updateActiveCharacter { char ->
+            val c = char.combat
+            if (delta < 0) {
+                var damage = -delta
+                var newTemp = c.tempHp
+                if (newTemp > 0) {
+                    val absorbed = minOf(newTemp, damage)
+                    newTemp -= absorbed
+                    damage -= absorbed
+                }
+                val newHp = (c.currentHp - damage).coerceIn(0, c.maxHp)
+                char.copy(combat = c.copy(currentHp = newHp, tempHp = newTemp))
+            } else {
+                val newHp = (c.currentHp + delta).coerceIn(0, c.maxHp)
+                char.copy(combat = c.copy(currentHp = newHp))
+            }
+        }
+    }
+
+    fun setTempHp(tempHp: Int) {
+        updateActiveCharacter { char ->
+            char.copy(combat = char.combat.copy(tempHp = tempHp.coerceAtLeast(0)))
+        }
+    }
+
+    fun toggleInspiration() {
+        updateActiveCharacter { char -> char.copy(heroicInspiration = !char.heroicInspiration) }
+    }
+
+    fun setConcentration(spellName: String?) {
+        updateActiveCharacter { char ->
+            char.copy(combat = char.combat.copy(concentratingOn = spellName?.ifBlank { null }))
+        }
+    }
+
+    fun toggleCondition(condition: String) {
+        updateActiveCharacter { char ->
+            val list = char.combat.conditions
+            val next = if (condition in list) list - condition else list + condition
+            char.copy(combat = char.combat.copy(conditions = next))
+        }
+    }
+
+    fun setDeathSaves(successes: Int, failures: Int) {
+        updateActiveCharacter { char ->
+            char.copy(
+                combat = char.combat.copy(
+                    deathSaveSuccesses = successes.coerceIn(0, 3),
+                    deathSaveFailures = failures.coerceIn(0, 3)
+                )
+            )
+        }
+    }
+
+    fun cycleSkillProficiency(skill: Skill) {
+        updateActiveCharacter { char ->
+            val current = char.skillProficiencies[skill] ?: ProficiencyLevel.NONE
+            val nextMap = char.skillProficiencies.toMutableMap()
+            val nextLevel = current.next()
+            if (nextLevel == ProficiencyLevel.NONE) nextMap.remove(skill) else nextMap[skill] = nextLevel
+            char.copy(skillProficiencies = nextMap)
+        }
+    }
+
+    fun toggleSavingThrowProficiency(ability: Ability) {
+        updateActiveCharacter { char ->
+            val next = if (ability in char.savingThrowProficiencies) {
+                char.savingThrowProficiencies - ability
+            } else {
+                char.savingThrowProficiencies + ability
+            }
+            char.copy(savingThrowProficiencies = next)
+        }
+    }
+
+    // --- Resources & Spell Slots ---
+
+    fun adjustResource(resourceId: String, delta: Int) {
+        updateActiveCharacter { char ->
+            char.copy(
+                resources = char.resources.map { r ->
+                    if (r.id == resourceId) {
+                        r.copy(current = (r.current + delta).coerceIn(0, r.max.coerceAtLeast(1)))
+                    } else r
+                }
+            )
+        }
+    }
+
+    fun saveResource(resource: ClassResource) {
+        updateActiveCharacter { char ->
+            val exists = char.resources.any { it.id == resource.id }
+            val next = if (exists) {
+                char.resources.map { if (it.id == resource.id) resource else it }
+            } else {
+                char.resources + resource
+            }
+            char.copy(resources = next)
+        }
+    }
+
+    fun deleteResource(resourceId: String) {
+        updateActiveCharacter { char ->
+            char.copy(resources = char.resources.filterNot { it.id == resourceId })
+        }
+    }
+
+    fun togglePactSlot(index: Int) {
+        updateActiveCharacter { char ->
+            val sc = char.spellcasting ?: return@updateActiveCharacter char
+            val pact = sc.pactMagic ?: return@updateActiveCharacter char
+            val available = pact.available
+            val nextUsed = if (index < available) {
+                (pact.usedSlots + 1).coerceAtMost(pact.maxSlots)
+            } else {
+                (pact.usedSlots - 1).coerceAtLeast(0)
+            }
+            char.copy(spellcasting = sc.copy(pactMagic = pact.copy(usedSlots = nextUsed)))
+        }
+    }
+
+    fun toggleStandardSlot(level: Int, index: Int) {
+        updateActiveCharacter { char ->
+            val sc = char.spellcasting ?: return@updateActiveCharacter char
+            val nextSlots = sc.standardSlots.map { slot ->
+                if (slot.level == level) {
+                    val available = slot.available
+                    val nextUsed = if (index < available) {
+                        (slot.usedSlots + 1).coerceAtMost(slot.maxSlots)
+                    } else {
+                        (slot.usedSlots - 1).coerceAtLeast(0)
+                    }
+                    slot.copy(usedSlots = nextUsed)
+                } else slot
+            }
+            char.copy(spellcasting = sc.copy(standardSlots = nextSlots))
+        }
+    }
+
+    fun castSpell(spell: SpellEntry, usePactSlot: Boolean = false, castAtLevel: Int = spell.level) {
+        updateActiveCharacter(statusMessage = "Lanciato ${spell.name}") { char ->
+            var updated = char
+            val sc = char.spellcasting
+            if (sc != null && spell.level > 0) {
+                val updatedSc = if (usePactSlot && sc.pactMagic != null && sc.pactMagic.available > 0) {
+                    sc.copy(pactMagic = sc.pactMagic.copy(usedSlots = sc.pactMagic.usedSlots + 1))
+                } else {
+                    sc.copy(
+                        standardSlots = sc.standardSlots.map { slot ->
+                            if (slot.level == castAtLevel && slot.available > 0) {
+                                slot.copy(usedSlots = slot.usedSlots + 1)
+                            } else slot
+                        }
+                    )
+                }
+                updated = updated.copy(spellcasting = updatedSc)
+            }
+            if (spell.concentration) {
+                updated = updated.copy(combat = updated.combat.copy(concentratingOn = spell.name))
+            }
+            updated
+        }
+    }
+
+    fun performShortRest(healAmount: Int, hitDiceUsed: Int) {
+        updateActiveCharacter(statusMessage = "Riposo Breve completato") { char ->
+            char.applyShortRest(healAmount = healAmount, hitDiceUsedNow = hitDiceUsed)
+        }
+    }
+
+    fun performLongRest() {
+        updateActiveCharacter(statusMessage = "Riposo Lungo completato: PF, slot e risorse ripristinati") { char ->
+            char.applyLongRest()
+        }
+    }
+
+    // --- Attacks, Spells, Features, Inventory CRUD ---
+
+    fun saveAttack(attack: AttackAction) {
+        updateActiveCharacter { char ->
+            val exists = char.attacks.any { it.id == attack.id }
+            val next = if (exists) char.attacks.map { if (it.id == attack.id) attack else it } else char.attacks + attack
+            char.copy(attacks = next)
+        }
+    }
+
+    fun deleteAttack(id: String) {
+        updateActiveCharacter { char -> char.copy(attacks = char.attacks.filterNot { it.id == id }) }
+    }
+
+    fun saveSpell(spell: SpellEntry) {
+        updateActiveCharacter { char ->
+            val sc = char.spellcasting ?: SpellcastingProfile(enabled = true)
+            val exists = sc.spells.any { it.id == spell.id }
+            val nextSpells = if (exists) sc.spells.map { if (it.id == spell.id) spell else it } else sc.spells + spell
+            char.copy(spellcasting = sc.copy(enabled = true, spells = nextSpells))
+        }
+    }
+
+    fun deleteSpell(id: String) {
+        updateActiveCharacter { char ->
+            val sc = char.spellcasting ?: return@updateActiveCharacter char
+            char.copy(spellcasting = sc.copy(spells = sc.spells.filterNot { it.id == id }))
+        }
+    }
+
+    fun toggleSpellPrepared(id: String) {
+        updateActiveCharacter { char ->
+            val sc = char.spellcasting ?: return@updateActiveCharacter char
+            char.copy(
+                spellcasting = sc.copy(
+                    spells = sc.spells.map { sp ->
+                        if (sp.id == id && !sp.alwaysPrepared) sp.copy(prepared = !sp.prepared) else sp
+                    }
+                )
+            )
+        }
+    }
+
+    fun saveFeature(feature: FeatureTrait) {
+        updateActiveCharacter { char ->
+            val exists = char.features.any { it.id == feature.id }
+            val next = if (exists) char.features.map { if (it.id == feature.id) feature else it } else char.features + feature
+            char.copy(features = next)
+        }
+    }
+
+    fun deleteFeature(id: String) {
+        updateActiveCharacter { char -> char.copy(features = char.features.filterNot { it.id == id }) }
+    }
+
+    fun saveInventoryItem(item: InventoryItem) {
+        updateActiveCharacter { char ->
+            val exists = char.inventory.items.any { it.id == item.id }
+            val next = if (exists) char.inventory.items.map { if (it.id == item.id) item else it } else char.inventory.items + item
+            char.copy(inventory = char.inventory.copy(items = next))
+        }
+    }
+
+    fun adjustItemQuantity(itemId: String, delta: Int) {
+        updateActiveCharacter { char ->
+            val next = char.inventory.items.mapNotNull { item ->
+                if (item.id == itemId) {
+                    val q = item.quantity + delta
+                    if (q <= 0) null else item.copy(quantity = q)
+                } else item
+            }
+            char.copy(inventory = char.inventory.copy(items = next))
+        }
+    }
+
+    fun deleteInventoryItem(itemId: String) {
+        updateActiveCharacter { char ->
+            char.copy(inventory = char.inventory.copy(items = char.inventory.items.filterNot { it.id == itemId }))
+        }
+    }
+
+    fun updateCoins(cp: Int, sp: Int, ep: Int, gp: Int, pp: Int) {
+        updateActiveCharacter { char ->
+            char.copy(
+                inventory = char.inventory.copy(
+                    cp = cp.coerceAtLeast(0),
+                    sp = sp.coerceAtLeast(0),
+                    ep = ep.coerceAtLeast(0),
+                    gp = gp.coerceAtLeast(0),
+                    pp = pp.coerceAtLeast(0)
+                )
+            )
+        }
+    }
+
+    fun updateNotes(backstory: String, sessionNotes: String) {
+        updateActiveCharacter { char ->
+            char.copy(profile = char.profile.copy(backstory = backstory, sessionNotes = sessionNotes))
+        }
+    }
+
+    // --- Dice Rolling ---
+
+    fun setRollMode(mode: RollMode) {
+        _uiState.update { it.copy(rollMode = mode) }
+    }
+
+    fun rollD20(title: String, modifier: Int) {
+        val result = DiceRoller.rollD20(title, modifier, _uiState.value.rollMode)
+        recordRoll(result)
+    }
+
+    fun rollFormula(title: String, formula: String) {
+        val result = DiceRoller.rollFormula(title, formula, _uiState.value.rollMode)
+        recordRoll(result)
+    }
+
+    fun rollCustomDice(count: Int, sides: Int, modifier: Int) {
+        val result = DiceRoller.rollMultiple("Tiro libero", count, sides, modifier)
+        recordRoll(result)
+    }
+
+    private fun recordRoll(result: DiceRollResult) {
+        _uiState.update { state ->
+            state.copy(
+                rollHistory = (listOf(result) + state.rollHistory).take(25),
+                latestRollBanner = result
+            )
+        }
+    }
+
+    // --- JSON Export / Import ---
+
+    fun exportActiveCharacterJson(): String? {
+        val active = _uiState.value.activeCharacter ?: return null
+        return repository.exportCharacterJson(active)
+    }
+
+    fun exportFullVaultJson(): String = repository.exportVaultJson(_uiState.value.vault)
+
+    fun importFromJson(rawJson: String) {
+        repository.parseImportedCharacters(rawJson)
+            .onSuccess { imported ->
+                val currentVault = _uiState.value.vault
+                val merged = currentVault.characters.toMutableList()
+                var lastAddedId: String? = null
+
+                for (incoming in imported) {
+                    val existingIdx = merged.indexOfFirst { it.id == incoming.id }
+                    if (existingIdx >= 0) {
+                        val copyWithFreshId = incoming.copy(
+                            id = UUID.randomUUID().toString(),
+                            name = "${incoming.name} (Importato)"
+                        )
+                        merged.add(copyWithFreshId)
+                        lastAddedId = copyWithFreshId.id
+                    } else {
+                        merged.add(incoming)
+                        lastAddedId = incoming.id
+                    }
+                }
+                persistVault(
+                    currentVault.copy(
+                        activeCharacterId = lastAddedId ?: currentVault.activeCharacterId,
+                        characters = merged
+                    ),
+                    statusMessage = if (imported.size == 1) {
+                        "Importato ${imported.first().name}"
+                    } else {
+                        "Importati ${imported.size} personaggi"
+                    }
+                )
+            }
+            .onFailure { err ->
+                _uiState.update {
+                    it.copy(statusMessage = "Errore importazione JSON: ${err.message ?: "formato non valido"}")
+                }
+            }
+    }
+}

@@ -1,0 +1,12 @@
+// Syncthing ignore patterns for Android / Gradle project Nat20
+.git
+**/build
+**/.gradle
+**/local.properties
+*.apk
+*.aab
+*.tmp
+*.log
+.idea
+.DS_Store
+Thumbs.db
