@@ -223,6 +223,7 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
             onTriggerImportMap = {
                 importMapLauncher.launch(arrayOf("image/*"))
             },
+            onRenameMap = viewModel::renameMap,
             onDeleteCustomMap = viewModel::deleteCustomMap
         )
 
@@ -309,6 +310,7 @@ fun GrimoireMainScreen(
     onAddMapPin: (String, String, String, Float, Float, Boolean) -> Unit,
     onDeleteMapPin: (String, String) -> Unit,
     onTriggerImportMap: () -> Unit,
+    onRenameMap: (String, String, String) -> Unit,
     onDeleteCustomMap: (String) -> Unit
 ) {
     var phoneTab by remember { mutableStateOf(PhoneTab.COMBAT) }
@@ -705,6 +707,7 @@ fun GrimoireMainScreen(
                                         onAddPin = onAddMapPin,
                                         onDeletePin = onDeleteMapPin,
                                         onTriggerImportMap = onTriggerImportMap,
+                                        onRenameMap = onRenameMap,
                                         onDeleteCustomMap = onDeleteCustomMap,
                                         modifier = Modifier.padding(14.dp)
                                     )
@@ -722,6 +725,7 @@ fun GrimoireMainScreen(
                         onAddPin = onAddMapPin,
                         onDeletePin = onDeleteMapPin,
                         onTriggerImportMap = onTriggerImportMap,
+                        onRenameMap = onRenameMap,
                         onDeleteCustomMap = onDeleteCustomMap,
                         modifier = Modifier
                             .weight(1f)
@@ -1253,7 +1257,7 @@ fun GrimoirePhonePreview() {
             onTriggerExportSingle = {}, onTriggerExportPdf = {}, onTriggerExportVault = {}, onTriggerImport = {},
             onSelectMap = {}, onSetPartyLocation = { _, _, _, _ -> },
             onAddMapPin = { _, _, _, _, _, _ -> }, onDeleteMapPin = { _, _ -> },
-            onTriggerImportMap = {}, onDeleteCustomMap = {}
+            onTriggerImportMap = {}, onRenameMap = { _, _, _ -> }, onDeleteCustomMap = {}
         )
     }
 }
@@ -1289,7 +1293,7 @@ fun GrimoireTabletPreview() {
             onTriggerExportSingle = {}, onTriggerExportPdf = {}, onTriggerExportVault = {}, onTriggerImport = {},
             onSelectMap = {}, onSetPartyLocation = { _, _, _, _ -> },
             onAddMapPin = { _, _, _, _, _, _ -> }, onDeleteMapPin = { _, _ -> },
-            onTriggerImportMap = {}, onDeleteCustomMap = {}
+            onTriggerImportMap = {}, onRenameMap = { _, _, _ -> }, onDeleteCustomMap = {}
         )
     }
 }

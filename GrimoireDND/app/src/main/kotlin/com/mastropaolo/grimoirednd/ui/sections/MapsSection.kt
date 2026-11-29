@@ -71,6 +71,7 @@ fun MapsSectionContent(
     onAddPin: (mapId: String, title: String, note: String, normX: Float, normY: Float, isParty: Boolean) -> Unit,
     onDeletePin: (mapId: String, pinId: String) -> Unit,
     onTriggerImportMap: () -> Unit,
+    onRenameMap: (mapId: String, newName: String, newSubtitle: String) -> Unit,
     onDeleteCustomMap: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -81,15 +82,17 @@ fun MapsSectionContent(
     var selection by remember(currentMap?.id) { mutableStateOf<MapSelection?>(null) }
     var pendingPinCoords by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var showDeleteMapConfirm by remember { mutableStateOf(false) }
+    var showRenameMapDialog by remember { mutableStateOf(false) }
     var showLocationsDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val builtInSpec = remember(currentMap?.builtInKey) { SeedMaps.specFor(currentMap?.builtInKey) }
     val assetPath = remember(currentMap?.builtInKey) { SeedMaps.assetPathFor(currentMap?.builtInKey) }
-    val mapBitmap: ImageBitmap? = remember(assetPath, currentMap?.localImagePath) {
+    val localPath = currentMap?.localImagePath
+    val mapBitmap: ImageBitmap? = remember(assetPath, localPath) {
         when {
             assetPath != null -> loadAssetBitmap(context, assetPath)
-            !currentMap?.localImagePath.isNullOrBlank() -> loadScaledBitmap(currentMap?.localImagePath)
+            !localPath.isNullOrBlank() -> loadScaledBitmap(localPath)
             else -> null
         }
     }
@@ -208,6 +211,11 @@ fun MapsSectionContent(
                 Icon(Icons.Outlined.AddPhotoAlternate, null, Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Importa Mappa", style = MaterialTheme.typography.labelLarge)
+            }
+            if (currentMap != null) {
+                IconButton(onClick = { showRenameMapDialog = true }) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "Rinomina mappa")
+                }
             }
             if (currentMap != null && currentMap.builtInKey == null) {
                 IconButton(onClick = { showDeleteMapConfirm = true }) {
@@ -556,6 +564,18 @@ fun MapsSectionContent(
             )
         }
 
+        if (showRenameMapDialog) {
+            RenameMapDialog(
+                initialName = nonNullMap.name,
+                initialSubtitle = nonNullMap.regionSubtitle,
+                onConfirm = { newName, newSub ->
+                    onRenameMap(nonNullMap.id, newName, newSub)
+                    showRenameMapDialog = false
+                },
+                onDismiss = { showRenameMapDialog = false }
+            )
+        }
+
         if (showLocationsDialog) {
             MapLocationsSearchDialog(
                 mapName = nonNullMap.name,
@@ -576,6 +596,49 @@ fun MapsSectionContent(
             )
         }
     }
+}
+
+@Composable
+private fun RenameMapDialog(
+    initialName: String,
+    initialSubtitle: String,
+    onConfirm: (name: String, subtitle: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf(initialName) }
+    var subtitle by remember { mutableStateOf(initialSubtitle) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rinomina Mappa") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Nome della Mappa") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = subtitle,
+                    onValueChange = { subtitle = it },
+                    label = { Text("Sottotitolo / Regione (opzionale)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(name.trim(), subtitle.trim()) },
+                enabled = name.isNotBlank()
+            ) { Text("Salva") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Annulla") }
+        }
+    )
 }
 
 @Composable

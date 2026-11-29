@@ -730,6 +730,16 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun renameMap(mapId: String, newName: String, newSubtitle: String) {
+        val cleanName = newName.trim()
+        if (cleanName.isBlank()) return
+        val v = _uiState.value.vault
+        val updatedMaps = v.maps.map { map ->
+            if (map.id == mapId) map.copy(name = cleanName, regionSubtitle = newSubtitle.trim()) else map
+        }
+        persistVault(v.copy(maps = updatedMaps), statusMessage = "Mappa rinominata in \"$cleanName\"")
+    }
+
     fun deleteCustomMap(mapId: String) {
         val v = _uiState.value.vault
         val target = v.maps.find { it.id == mapId } ?: return
