@@ -161,4 +161,25 @@ class GrimoireLogicTest {
         assertEquals(62, rested.combat.currentHp)
         assertEquals(0, rested.combat.tempHp)
     }
+
+    @Test
+    fun deathSaveRollsFollow5eRules() {
+        val xamDown = SeedCharacters.createXamWarlock().let {
+            it.copy(combat = it.combat.copy(currentHp = 0))
+        }
+        val afterSuccess = xamDown.applyDeathSaveRoll(14)
+        assertEquals(1, afterSuccess.combat.deathSaveSuccesses)
+        assertEquals(0, afterSuccess.combat.deathSaveFailures)
+
+        val afterFail = afterSuccess.applyDeathSaveRoll(6)
+        assertEquals(1, afterFail.combat.deathSaveFailures)
+
+        val afterNat1 = afterFail.applyDeathSaveRoll(1)
+        assertEquals(3, afterNat1.combat.deathSaveFailures)
+
+        val afterNat20 = afterFail.applyDeathSaveRoll(20)
+        assertEquals(1, afterNat20.combat.currentHp)
+        assertEquals(0, afterNat20.combat.deathSaveSuccesses)
+        assertEquals(0, afterNat20.combat.deathSaveFailures)
+    }
 }

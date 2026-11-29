@@ -364,11 +364,35 @@ data class CharacterSheet(
         return copy(
             combat = combat.copy(
                 currentHp = newHp,
-                hitDiceSpent = newSpent
+                hitDiceSpent = newSpent,
+                deathSaveSuccesses = if (newHp > 0) 0 else combat.deathSaveSuccesses,
+                deathSaveFailures = if (newHp > 0) 0 else combat.deathSaveFailures
             ),
             resources = updatedResources,
             spellcasting = updatedSpellcasting
         )
+    }
+
+    fun applyDeathSaveRoll(d20: Int): CharacterSheet {
+        val c = combat
+        return when {
+            d20 >= 20 -> copy(
+                combat = c.copy(
+                    currentHp = maxOf(c.currentHp, 1),
+                    deathSaveSuccesses = 0,
+                    deathSaveFailures = 0
+                )
+            )
+            d20 <= 1 -> copy(
+                combat = c.copy(deathSaveFailures = (c.deathSaveFailures + 2).coerceAtMost(3))
+            )
+            d20 >= 10 -> copy(
+                combat = c.copy(deathSaveSuccesses = (c.deathSaveSuccesses + 1).coerceAtMost(3))
+            )
+            else -> copy(
+                combat = c.copy(deathSaveFailures = (c.deathSaveFailures + 1).coerceAtMost(3))
+            )
+        }
     }
 
     fun applyLongRest(): CharacterSheet {

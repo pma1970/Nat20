@@ -159,7 +159,13 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
                 char.copy(combat = c.copy(currentHp = newHp, tempHp = newTemp))
             } else {
                 val newHp = (c.currentHp + delta).coerceIn(0, c.effectiveMaxHp)
-                char.copy(combat = c.copy(currentHp = newHp))
+                char.copy(
+                    combat = c.copy(
+                        currentHp = newHp,
+                        deathSaveSuccesses = if (newHp > 0) 0 else c.deathSaveSuccesses,
+                        deathSaveFailures = if (newHp > 0) 0 else c.deathSaveFailures
+                    )
+                )
             }
         }
     }
@@ -223,6 +229,20 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
                 )
             )
         }
+    }
+
+    fun rollDeathSave() {
+        val active = _uiState.value.activeCharacter ?: return
+        val roll = DiceRoller.rollD20("TS contro la Morte", 0, RollMode.NORMAL)
+        recordRoll(roll)
+        val updated = active.applyDeathSaveRoll(roll.total)
+        val msg = when {
+            roll.isNat20 -> "20 NATURALE! Torni cosciente con 1 PF!"
+            roll.isNat1 -> if (updated.combat.deathSaveFailures >= 3) "1 naturale: 3 fallimenti contro la morte!" else "1 naturale: +2 fallimenti!"
+            roll.total >= 10 -> if (updated.combat.deathSaveSuccesses >= 3) "Stabilizzato! (3 successi)" else "TS Morte: Successo (${updated.combat.deathSaveSuccesses}/3)"
+            else -> if (updated.combat.deathSaveFailures >= 3) "3 fallimenti contro la morte!" else "TS Morte: Fallimento (${updated.combat.deathSaveFailures}/3)"
+        }
+        updateActiveCharacter(statusMessage = msg) { updated }
     }
 
     fun cycleSkillProficiency(skill: Skill) {

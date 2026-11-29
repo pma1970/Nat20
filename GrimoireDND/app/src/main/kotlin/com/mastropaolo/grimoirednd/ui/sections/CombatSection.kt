@@ -39,6 +39,7 @@ fun CombatSectionContent(
     onSetConcentration: (String?) -> Unit,
     onToggleCondition: (String) -> Unit,
     onSetDeathSaves: (Int, Int) -> Unit,
+    onRollDeathSave: () -> Unit,
     onRollD20: (title: String, mod: Int) -> Unit,
     onRollFormula: (title: String, formula: String) -> Unit,
     onAdjustResource: (String, Int) -> Unit,
@@ -293,21 +294,84 @@ fun CombatSectionContent(
                     )
                 }
 
-                // Death Saves (shown clearly when HP == 0 or any saves marked)
+                // Death Saves (shown automatically when HP == 0 or any saves marked)
                 if (combat.currentHp == 0 || combat.deathSaveSuccesses > 0 || combat.deathSaveFailures > 0) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    val isStabilized = combat.deathSaveSuccesses >= 3
+                    val isDead = combat.deathSaveFailures >= 3
+                    val statusColor = when {
+                        isDead -> HpRedDark
+                        isStabilized -> HpGreenDark
+                        else -> HpAmberDark
+                    }
+                    val statusLabel = when {
+                        isDead -> "3 FALLIMENTI"
+                        isStabilized -> "STABILIZZATO"
+                        else -> "A TERRA (0 PF)"
+                    }
+                    Surface(
+                        color = statusColor.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("TS Morte", style = MaterialTheme.typography.labelLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            DeathSavePips("Succ.", combat.deathSaveSuccesses, HpGreenDark) { n ->
-                                onSetDeathSaves(n, combat.deathSaveFailures)
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text("TS Morte", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Surface(
+                                        color = statusColor.copy(alpha = 0.22f),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            statusLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = statusColor,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                if (combat.deathSaveSuccesses > 0 || combat.deathSaveFailures > 0) {
+                                    TextButton(
+                                        onClick = { onSetDeathSaves(0, 0) },
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(28.dp)
+                                    ) {
+                                        Text("Azzera", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                             }
-                            DeathSavePips("Fall.", combat.deathSaveFailures, HpRedDark) { n ->
-                                onSetDeathSaves(combat.deathSaveSuccesses, n)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    DeathSavePips("Succ.", combat.deathSaveSuccesses, HpGreenDark) { n ->
+                                        onSetDeathSaves(n, combat.deathSaveFailures)
+                                    }
+                                    DeathSavePips("Fall.", combat.deathSaveFailures, HpRedDark) { n ->
+                                        onSetDeathSaves(combat.deathSaveSuccesses, n)
+                                    }
+                                }
+                                FilledTonalButton(
+                                    onClick = onRollDeathSave,
+                                    enabled = combat.currentHp == 0 && !isStabilized && !isDead
+                                ) {
+                                    Icon(Icons.Outlined.Casino, null, Modifier.size(17.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Tira 1d20")
+                                }
                             }
                         }
                     }
