@@ -2,10 +2,10 @@
 import { icon } from './icons.js';
 import { esc } from './sections.js';
 import {
-  ABILITIES, ACCENTS, RULESET_LABELS, STANDARD_CONDITIONS, DAMAGE_TYPES,
+  ABILITIES, ABILITY_MAP, SKILLS, ACCENTS, RULESET_LABELS, STANDARD_CONDITIONS, DAMAGE_TYPES,
   CHARACTER_TEMPLATES, SORCERY_SLOT_COST,
   classSummary, effectiveMaxHp, effectiveArmorClass, hitDiceAvailable, hitDiceSummary,
-  abilityModifier, formatSigned
+  abilityModifier, proficiencyBonus, formatSigned
 } from './dnd-logic.js';
 import { getLandmarksForMap } from './maps-ui.js';
 
@@ -586,6 +586,54 @@ export function renderModal(state) {
                 <button class="btn tonal sm" data-action="move-party-landmark" data-x="${lm.x}" data-y="${lm.y}" data-name="${esc(lm.name)}">Siamo qui</button>
               </div>`).join('')}` : ''}
         </div>`
+      );
+    }
+
+    case 'CONFIRM_SAVE_PROF': {
+      const ab = ABILITY_MAP[m.ability];
+      if (!ab) return '';
+      const isProf = (ch.savingThrowProficiencies || []).includes(m.ability);
+      const pb = proficiencyBonus(ch);
+      return modalShell(
+        `Competenza TS — ${ab.nameIt}`,
+        `<p style="margin:0">Vuoi ${isProf ? 'rimuovere' : 'aggiungere'} la competenza nei Tiri Salvezza su <strong>${ab.nameIt}</strong> (${isProf ? '-' : '+'}${pb})?</p>`,
+        `<button class="btn" type="button" data-action="close-modal">Annulla</button><button class="btn primary" type="button" data-action="confirm-toggle-save-prof" data-ability="${esc(m.ability)}">Conferma</button>`
+      );
+    }
+
+    case 'EDIT_SKILL_PROF': {
+      const sk = SKILLS.find(s => s.key === m.skill);
+      if (!sk) return '';
+      const cur = (ch.skillProficiencies && ch.skillProficiencies[sk.key]) || 'NONE';
+      const pb = proficiencyBonus(ch);
+      const opts = [
+        ['NONE', 'Nessuna (+0)'],
+        ['HALF', `Mezza Competenza (+${Math.floor(pb / 2)})`],
+        ['PROFICIENT', `Competenza (+${pb})`],
+        ['EXPERTISE', `Maestria (+${pb * 2})`]
+      ];
+      return modalShell(
+        `Abilità — ${esc(sk.nameIt)}`,
+        `<form id="modal-form" data-submit="save-skill-prof" class="stack-sm">
+          <input type="hidden" name="skill" value="${esc(sk.key)}" />
+          <div style="font-size:12px;color:var(--text-muted)">Seleziona il livello di competenza per evitare modifiche accidentali:</div>
+          ${opts.map(([val, lbl]) => `
+            <label class="subcard row" style="cursor:pointer;${cur === val ? 'border-color:var(--accent);background:var(--accent-dim)' : ''}">
+              <input type="radio" name="level" value="${val}" ${cur === val ? 'checked' : ''} />
+              <span style="font-weight:${cur === val ? '700' : '500'}">${lbl}</span>
+            </label>`).join('')}
+        </form>`,
+        `<button class="btn" type="button" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Conferma</button>`
+      );
+    }
+
+    case 'CONFIRM_DELETE_MAP': {
+      const mp = (vault.maps || []).find(x => x.id === m.id);
+      if (!mp) return '';
+      return modalShell(
+        'Elimina Mappa',
+        `<p style="margin:0">Vuoi eliminare definitivamente la mappa <strong>${esc(mp.name)}</strong> e tutti i suoi segnaposto?</p>`,
+        `<button class="btn" type="button" data-action="close-modal">Annulla</button><button class="btn danger-solid" type="button" data-action="confirm-delete-map" data-id="${esc(mp.id)}">Elimina</button>`
       );
     }
 

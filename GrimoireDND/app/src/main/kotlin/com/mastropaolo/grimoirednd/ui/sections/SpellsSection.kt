@@ -378,6 +378,32 @@ private fun SpellCard(
     onEdit: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var confirmPreparedToggle by remember { mutableStateOf(false) }
+
+    if (confirmPreparedToggle) {
+        AlertDialog(
+            onDismissRequest = { confirmPreparedToggle = false },
+            title = { Text(spell.name) },
+            text = {
+                Text(
+                    if (spell.prepared) {
+                        "Vuoi rimuovere \"${spell.name}\" dagli incantesimi preparati?"
+                    } else {
+                        "Vuoi segnare \"${spell.name}\" come incantesimo preparato?"
+                    }
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onTogglePrepared()
+                    confirmPreparedToggle = false
+                }) { Text("Conferma") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmPreparedToggle = false }) { Text("Annulla") }
+            }
+        )
+    }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -407,7 +433,7 @@ private fun SpellCard(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onTogglePrepared)
+                        .clickable(enabled = !spell.alwaysPrepared) { confirmPreparedToggle = true }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(

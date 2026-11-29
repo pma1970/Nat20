@@ -450,8 +450,16 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setSkillProficiency(skill: Skill, level: ProficiencyLevel) {
+        updateActiveCharacter(statusMessage = "Abilità ${skill.nameIt} aggiornata") { char ->
+            val nextMap = char.skillProficiencies.toMutableMap()
+            if (level == ProficiencyLevel.NONE) nextMap.remove(skill) else nextMap[skill] = level
+            char.copy(skillProficiencies = nextMap)
+        }
+    }
+
     fun toggleSavingThrowProficiency(ability: Ability) {
-        updateActiveCharacter { char ->
+        updateActiveCharacter(statusMessage = "Competenza TS ${ability.nameIt} aggiornata") { char ->
             val next = if (ability in char.savingThrowProficiencies) {
                 char.savingThrowProficiencies - ability
             } else {

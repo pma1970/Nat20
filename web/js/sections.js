@@ -101,7 +101,7 @@ export function renderStatsSection(ch) {
       <div class="card stack-sm">
         <div class="row-between">
           <strong>Abilità (18)</strong>
-          <span style="font-size:11px;color:var(--text-muted)">Pallino = Comp. / Oro = Maestria</span>
+          <span style="font-size:11px;color:var(--text-muted)">Pallino = Modifica • Riga = Tira</span>
         </div>
         <div>${skillsHtml}</div>
       </div>

@@ -11,7 +11,7 @@ import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,9 +25,98 @@ fun StatsSectionContent(
     character: CharacterSheet,
     onRollD20: (title: String, modifier: Int) -> Unit,
     onToggleSaveProf: (Ability) -> Unit,
-    onCycleSkillProf: (Skill) -> Unit,
+    onSetSkillProf: (Skill, ProficiencyLevel) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var pendingSaveToggle by remember { mutableStateOf<Ability?>(null) }
+    var editingSkillProf by remember { mutableStateOf<Skill?>(null) }
+
+    pendingSaveToggle?.let { ab ->
+        val isProf = ab in character.savingThrowProficiencies
+        AlertDialog(
+            onDismissRequest = { pendingSaveToggle = null },
+            title = { Text("Competenza TS — ${ab.nameIt}") },
+            text = {
+                Text(
+                    if (isProf) {
+                        "Vuoi rimuovere la competenza nei Tiri Salvezza su ${ab.nameIt} (-${character.proficiencyBonus})?"
+                    } else {
+                        "Vuoi aggiungere la competenza nei Tiri Salvezza su ${ab.nameIt} (+${character.proficiencyBonus})?"
+                    }
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onToggleSaveProf(ab)
+                    pendingSaveToggle = null
+                }) { Text("Conferma") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingSaveToggle = null }) { Text("Annulla") }
+            }
+        )
+    }
+
+    editingSkillProf?.let { skill ->
+        val currentLevel = character.skillProficiencies[skill] ?: ProficiencyLevel.NONE
+        var selectedLevel by remember(skill, currentLevel) { mutableStateOf(currentLevel) }
+        val pb = character.proficiencyBonus
+        val options = listOf(
+            ProficiencyLevel.NONE to "Nessuna (+0)",
+            ProficiencyLevel.HALF to "Mezza Competenza (+${pb / 2})",
+            ProficiencyLevel.PROFICIENT to "Competenza (+$pb)",
+            ProficiencyLevel.EXPERTISE to "Maestria (+${pb * 2})"
+        )
+        AlertDialog(
+            onDismissRequest = { editingSkillProf = null },
+            title = { Text("Abilità — ${skill.nameIt}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Seleziona il livello di competenza per evitare modifiche accidentali:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    options.forEach { (lvl, label) ->
+                        val isSelected = selectedLevel == lvl
+                        Surface(
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { selectedLevel = lvl }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                RadioButton(selected = isSelected, onClick = { selectedLevel = lvl })
+                                Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (selectedLevel != currentLevel) {
+                        onSetSkillProf(skill, selectedLevel)
+                    }
+                    editingSkillProf = null
+                }) { Text("Conferma") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingSkillProf = null }) { Text("Annulla") }
+            }
+        )
+    }
+
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -109,7 +198,7 @@ fun StatsSectionContent(
                                 isProficient = ab in character.savingThrowProficiencies,
                                 bonus = character.savingThrowBonus(ab),
                                 onRoll = { onRollD20("TS ${ab.nameIt}", character.savingThrowBonus(ab)) },
-                                onToggleProf = { onToggleSaveProf(ab) }
+                                onToggleProf = { pendingSaveToggle = ab }
                             )
                         }
                     }
@@ -123,7 +212,7 @@ fun StatsSectionContent(
                                 isProficient = ab in character.savingThrowProficiencies,
                                 bonus = character.savingThrowBonus(ab),
                                 onRoll = { onRollD20("TS ${ab.nameIt}", character.savingThrowBonus(ab)) },
-                                onToggleProf = { onToggleSaveProf(ab) }
+                                onToggleProf = { pendingSaveToggle = ab }
                             )
                         }
                     }
@@ -213,7 +302,7 @@ fun StatsSectionContent(
                 ) {
                     Text("Abilità", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Pallino = Comp. • Riga = Tira",
+                        "Pallino = Modifica • Riga = Tira",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -227,7 +316,7 @@ fun StatsSectionContent(
                         proficiency = prof,
                         bonus = bonus,
                         onRoll = { onRollD20(skill.nameIt, bonus) },
-                        onCycleProf = { onCycleSkillProf(skill) }
+                        onCycleProf = { editingSkillProf = skill }
                     )
                 }
             }

@@ -242,7 +242,7 @@ function render() {
     <div class="app-shell">
       <header class="topbar">
         <button class="char-switcher" data-action="open-vault">
-          <div class="char-badge">${icon('users', 20)}</div>
+          <div class="char-badge"><img src="./assets/icon-192.png" alt="Nat20" class="brand-logo-img" /></div>
           <div class="char-title-wrap">
             <div class="char-name-row"><span>${esc(ch.name)}</span>${icon('chevronDown', 16)}</div>
             <div class="char-sub">${esc(ch.species)} • ${esc(classSummary(ch))}</div>
@@ -453,27 +453,25 @@ document.addEventListener('click', (e) => {
       break;
     }
 
-    case 'toggle-save-prof': {
+    case 'toggle-save-prof':
+      state.modal = { type: 'CONFIRM_SAVE_PROF', ability: target.dataset.ability };
+      render();
+      break;
+    case 'confirm-toggle-save-prof': {
       const ab = target.dataset.ability;
+      state.modal = null;
       updateActiveChar(c => {
         const set = new Set(c.savingThrowProficiencies || []);
         set.has(ab) ? set.delete(ab) : set.add(ab);
         c.savingThrowProficiencies = [...set];
         return c;
-      });
+      }, 'Competenza TS aggiornata');
       break;
     }
-    case 'cycle-skill-prof': {
-      const sk = target.dataset.skill;
-      const order = ['NONE', 'HALF', 'PROFICIENT', 'EXPERTISE'];
-      updateActiveChar(c => {
-        c.skillProficiencies = c.skillProficiencies || {};
-        const cur = c.skillProficiencies[sk] || 'NONE';
-        c.skillProficiencies[sk] = order[(order.indexOf(cur) + 1) % order.length];
-        return c;
-      });
+    case 'cycle-skill-prof':
+      state.modal = { type: 'EDIT_SKILL_PROF', skill: target.dataset.skill };
+      render();
       break;
-    }
     case 'toggle-inspiration':
       updateActiveChar(c => { c.heroicInspiration = !c.heroicInspiration; return c; });
       break;
@@ -781,8 +779,13 @@ document.addEventListener('click', (e) => {
     case 'select-map':
       persistVault({ ...state.vault, activeMapId: target.dataset.id });
       break;
-    case 'delete-map': {
+    case 'delete-map':
+      state.modal = { type: 'CONFIRM_DELETE_MAP', id: target.dataset.id };
+      render();
+      break;
+    case 'confirm-delete-map': {
       const id = target.dataset.id;
+      state.modal = null;
       deleteMapImageDataUrl(id);
       const rem = state.vault.maps.filter(m => m.id !== id);
       persistVault({ ...state.vault, activeMapId: rem[0]?.id || null, maps: rem }, 'Mappa eliminata');
@@ -1078,6 +1081,18 @@ document.addEventListener('submit', (e) => {
         return { ...m, pins: isParty ? [pin, ...others] : [...others, pin] };
       });
       persistVault({ ...state.vault, maps }, isParty ? 'Posizione gruppo aggiornata' : `Pin "${title}" aggiunto`);
+      break;
+    }
+    case 'save-skill-prof': {
+      const sk = String(fd.get('skill') || '');
+      const lvl = String(fd.get('level') || 'NONE');
+      state.modal = null;
+      updateActiveChar(c => {
+        c.skillProficiencies = c.skillProficiencies || {};
+        if (lvl === 'NONE') delete c.skillProficiencies[sk];
+        else c.skillProficiencies[sk] = lvl;
+        return c;
+      }, 'Competenza abilità aggiornata');
       break;
     }
     case 'rename-map': {

@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.mastropaolo.grimoirednd.data.PdfSheetExporter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,14 +21,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mastropaolo.grimoirednd.R
 import com.mastropaolo.grimoirednd.data.ClassOptionEntry
 import com.mastropaolo.grimoirednd.data.CompendiumItem
 import com.mastropaolo.grimoirednd.data.CompendiumSpell
@@ -195,7 +200,7 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
             onSetDeathSaves = viewModel::setDeathSaves,
             onRollDeathSave = viewModel::rollDeathSave,
             onToggleSaveProf = viewModel::toggleSavingThrowProficiency,
-            onCycleSkillProf = viewModel::cycleSkillProficiency,
+            onSetSkillProf = viewModel::setSkillProficiency,
             onAdjustResource = viewModel::adjustResource,
             onSaveResource = viewModel::saveResource,
             onDeleteResource = viewModel::deleteResource,
@@ -304,7 +309,7 @@ fun GrimoireMainScreen(
     onSetDeathSaves: (Int, Int) -> Unit,
     onRollDeathSave: () -> Unit,
     onToggleSaveProf: (Ability) -> Unit,
-    onCycleSkillProf: (Skill) -> Unit,
+    onSetSkillProf: (Skill, ProficiencyLevel) -> Unit,
     onAdjustResource: (String, Int) -> Unit,
     onSaveResource: (ClassResource) -> Unit,
     onDeleteResource: (String) -> Unit,
@@ -398,14 +403,16 @@ fun GrimoireMainScreen(
                             modifier = Modifier.clickable { showVaultDialog = true }
                         ) {
                             Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = RoundedCornerShape(10.dp)
+                                color = Color(0xFF131419),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.size(36.dp)
                             ) {
-                                Icon(
-                                    Icons.Outlined.Groups,
-                                    contentDescription = "Cambia personaggio",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(6.dp).size(20.dp)
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_nat20_foreground),
+                                    contentDescription = "Nat20 — Cambia personaggio",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
                                 )
                             }
                             Column {
@@ -595,7 +602,7 @@ fun GrimoireMainScreen(
                                                 character = character,
                                                 onRollD20 = onRollD20,
                                                 onToggleSaveProf = onToggleSaveProf,
-                                                onCycleSkillProf = onCycleSkillProf,
+                                                onSetSkillProf = onSetSkillProf,
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .fillMaxHeight()
@@ -661,7 +668,7 @@ fun GrimoireMainScreen(
                                                 character = character,
                                                 onRollD20 = onRollD20,
                                                 onToggleSaveProf = onToggleSaveProf,
-                                                onCycleSkillProf = onCycleSkillProf,
+                                                onSetSkillProf = onSetSkillProf,
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .fillMaxHeight()
@@ -851,7 +858,7 @@ fun GrimoireMainScreen(
                                 character = character,
                                 onRollD20 = onRollD20,
                                 onToggleSaveProf = onToggleSaveProf,
-                                onCycleSkillProf = onCycleSkillProf,
+                                onSetSkillProf = onSetSkillProf,
                                 modifier = Modifier.padding(bottom = 20.dp)
                             )
                             PhoneTab.COMBAT -> CombatSectionContent(
@@ -1351,7 +1358,7 @@ fun GrimoirePhonePreview() {
             onConvertSlotToSp = {}, onCreateSlotFromSp = {}, onChargeBastion = {}, onRollBastionWard = {},
             onLevelUp = { _, _, _ -> }, onSaveJournalEntry = {}, onToggleJournalCompleted = {}, onDeleteJournalEntry = {},
             onSetDeathSaves = { _, _ -> }, onRollDeathSave = {}, onToggleSaveProf = {},
-            onCycleSkillProf = {}, onAdjustResource = { _, _ -> }, onSaveResource = {},
+            onSetSkillProf = { _, _ -> }, onAdjustResource = { _, _ -> }, onSaveResource = {},
             onDeleteResource = {}, onTogglePactSlot = {}, onToggleStandardSlot = { _, _ -> },
             onCastSpell = { _, _, _ -> }, onToggleSpellPrepared = {}, onSaveSpell = {},
             onDeleteSpell = {}, onSaveSpellcasting = {}, onSaveAttack = {}, onDeleteAttack = {},
@@ -1389,7 +1396,7 @@ fun GrimoireTabletPreview() {
             onConvertSlotToSp = {}, onCreateSlotFromSp = {}, onChargeBastion = {}, onRollBastionWard = {},
             onLevelUp = { _, _, _ -> }, onSaveJournalEntry = {}, onToggleJournalCompleted = {}, onDeleteJournalEntry = {},
             onSetDeathSaves = { _, _ -> }, onRollDeathSave = {}, onToggleSaveProf = {},
-            onCycleSkillProf = {}, onAdjustResource = { _, _ -> }, onSaveResource = {},
+            onSetSkillProf = { _, _ -> }, onAdjustResource = { _, _ -> }, onSaveResource = {},
             onDeleteResource = {}, onTogglePactSlot = {}, onToggleStandardSlot = { _, _ -> },
             onCastSpell = { _, _, _ -> }, onToggleSpellPrepared = {}, onSaveSpell = {},
             onDeleteSpell = {}, onSaveSpellcasting = {}, onSaveAttack = {}, onDeleteAttack = {},
