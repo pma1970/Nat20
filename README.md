@@ -7,6 +7,14 @@ Ecosistema **100% locale e offline** per gestire le schede personaggio di D&D 5e
 
 ---
 
+## Versione Web SPA / PWA Offline (`web/`) — iPhone, iPad, PC, Mac e Android
+Nella cartella [`web/`](web/) è presente la **Single Page Application / Progressive Web App** di **Nat20** con parità 1:1 rispetto all'app Android (Vista Tavolo 3 colonne, Compendio bilingue a 5 schede, Mappe HD interattive con zoom 12×, Lancia-dadi, Riposi, TS Morte, Concentrazione automatica, Export/Import JSON 100% compatibile con Android, Stampa PDF A4, avviso aggiornamento automatico e Service Worker offline).
+
+- **Live su GitHub Pages**: **[https://pma1970.github.io/Nat20/](https://pma1970.github.io/Nat20/)** (installabile offline su iPhone/iPad/PC tramite *"Aggiungi a schermata Home"* / *"Installa app"*).
+- **Deploy automatico**: il workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) aggiorna automaticamente GitHub Pages ad ogni `git push` su `main`.
+
+---
+
 ## Funzionalità principali
 - **100% Locale & Offline**: nessun permesso `INTERNET`, nessuna dipendenza CDN esterna, archivio salvato in locale (`grimoire_vault.json` su Android / `localStorage` + `IndexedDB` su Web) con **Export / Import JSON 1:1 intercambiabile tra Android e Web** ed **Export Scheda in PDF A4**.
 - **Layout adattivo Smartphone + Tablet**:
@@ -83,14 +91,6 @@ Gli `.apk` sono esclusi da Git (`.gitignore`) per non appesantire il repository.
 gh release create v1.2.0 "Nat20-v1.2.0.apk" --repo pma1970/Nat20 --title "Nat20 v1.2.0" --latest
 ```
 Dal browser del tuo smartphone o tablet ti basterà aprire **[https://github.com/pma1970/Nat20/releases/latest](https://github.com/pma1970/Nat20/releases/latest)** per scaricare e installare l'APK con un tocco!
-
----
-
-## Versione Web SPA / PWA Offline (`web/`) — iPhone, iPad, PC, Mac e Android
-Nella cartella [`web/`](web/) è presente la **Single Page Application / Progressive Web App** di **Nat20** con parità 1:1 rispetto all'app Android (Vista Tavolo 3 colonne, Compendio bilingue a 5 schede, Mappe HD interattive con zoom 12×, Lancia-dadi, Riposi, TS Morte, Concentrazione automatica, Export/Import JSON 100% compatibile con Android, Stampa PDF A4, avviso aggiornamento automatico e Service Worker offline).
-
-- **Live su GitHub Pages**: **[https://pma1970.github.io/Nat20/](https://pma1970.github.io/Nat20/)** (installabile offline su iPhone/iPad/PC tramite *"Aggiungi a schermata Home"* / *"Installa app"*).
-- **Deploy automatico**: il workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) aggiorna automaticamente GitHub Pages ad ogni `git push` su `main`.
 
 ---
 
