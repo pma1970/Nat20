@@ -1,0 +1,570 @@
+// All Modals & Editors for Nat20 Web SPA
+import { icon } from './icons.js';
+import { esc } from './sections.js';
+import {
+  ABILITIES, ACCENTS, RULESET_LABELS, STANDARD_CONDITIONS, DAMAGE_TYPES,
+  CHARACTER_TEMPLATES, SORCERY_SLOT_COST,
+  classSummary, effectiveMaxHp, effectiveArmorClass, hitDiceAvailable, hitDiceSummary,
+  abilityModifier, formatSigned
+} from './dnd-logic.js';
+import { getLandmarksForMap } from './maps-ui.js';
+
+function modalShell(title, bodyHtml, footHtml = `<button class="btn" data-action="close-modal">Chiudi</button>`) {
+  return `
+    <div class="modal-backdrop" data-action="backdrop-close">
+      <div class="modal-card" onclick="event.stopPropagation()">
+        <div class="modal-head">
+          <h3>${title}</h3>
+          <button class="icon-btn sm" data-action="close-modal">${icon('close', 18)}</button>
+        </div>
+        <div class="modal-body">${bodyHtml}</div>
+        <div class="modal-foot">${footHtml}</div>
+      </div>
+    </div>`;
+}
+
+export function renderModal(state) {
+  const m = state.modal;
+  if (!m) return '';
+  const ch = state.activeCharacter;
+  const vault = state.vault;
+
+  switch (m.type) {
+    case 'VAULT': {
+      const listHtml = vault.characters.map(c => {
+        const active = c.id === vault.activeCharacterId;
+        return `
+          <div class="card ${active ? 'accent-border' : ''} row-between" style="${active ? 'background:var(--accent-dim)' : ''}">
+            <div style="flex:1;min-width:0;cursor:pointer" data-action="select-char" data-id="${esc(c.id)}">
+              <strong>${esc(c.name)}</strong>
+              <div style="font-size:12px">${esc(c.species)} • ${esc(classSummary(c))}</div>
+              <div style="font-size:11px;color:var(--text-muted)">PF ${c.combat.currentHp}/${effectiveMaxHp(c)} • CA ${effectiveArmorClass(c)} • ${RULESET_LABELS[c.ruleset] || c.ruleset}</div>
+            </div>
+            <div class="row" style="gap:2px">
+              <button class="icon-btn sm" data-action="open-rename-char" data-id="${esc(c.id)}" title="Rinomina">${icon('edit', 16)}</button>
+              <button class="icon-btn sm" data-action="duplicate-char" data-id="${esc(c.id)}" title="Duplica">${icon('copy', 16)}</button>
+              ${vault.characters.length > 1 ? `<button class="icon-btn sm danger" data-action="open-delete-char" data-id="${esc(c.id)}" title="Elimina">${icon('trash', 16)}</button>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+      return modalShell(
+        `Archivio Personaggi <button class="btn tonal sm" style="margin-left:8px" data-action="open-create-char">${icon('plus', 14)} Nuovo</button>`,
+        `<div class="stack-sm">${listHtml}</div>
+         <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
+         <div class="form-grid-2">
+           <button class="btn tonal" data-action="open-level-up">${icon('arrowUp', 15)} Sali di Livello</button>
+           <button class="btn" data-action="print-pdf">${icon('printer', 15)} Stampa / PDF A4</button>
+           <button class="btn" data-action="export-char-json">${icon('download', 15)} Esporta PG (.json)</button>
+           <button class="btn" data-action="export-vault-json">${icon('download', 15)} Backup Archivio</button>
+         </div>
+         <button class="btn full" data-action="trigger-import-json">${icon('upload', 15)} Importa Scheda / Backup JSON (anche da Android!)</button>`
+      );
+    }
+
+    case 'CREATE_CHAR':
+      return modalShell(
+        'Nuovo Personaggio',
+        `<form id="modal-form" data-submit="create-char" class="stack">
+          <div class="field"><label>Nome</label><input class="input" name="name" required placeholder="Es. Lyra, Thorin..." /></div>
+          <div class="field"><label>Specie / Razza</label><input class="input" name="species" placeholder="Es. Elfo dei Boschi, Nano..." value="Umano" /></div>
+          <div class="field"><label>Archetipo iniziale</label>
+            <select class="select" name="templateId">${CHARACTER_TEMPLATES.map(t => `<option value="${t.id}">${esc(t.label)}</option>`).join('')}</select>
+          </div>
+          <div class="field"><label>Regolamento</label>
+            <select class="select" name="ruleset">
+              <option value="HYBRID_HOMEBREW">2014 / 2024 + Homebrew</option>
+              <option value="DND_2014">D&D 5e (2014)</option>
+              <option value="DND_2024">D&D 5.5e (2024)</option>
+            </select>
+          </div>
+        </form>`,
+        `<button class="btn" data-action="open-vault">Indietro</button><button class="btn primary" type="submit" form="modal-form">Crea Personaggio</button>`
+      );
+
+    case 'RENAME_CHAR': {
+      const t = vault.characters.find(c => c.id === m.id);
+      if (!t) return '';
+      return modalShell(
+        'Rinomina Personaggio',
+        `<form id="modal-form" data-submit="rename-char" class="stack">
+          <input type="hidden" name="id" value="${esc(t.id)}" />
+          <div class="field"><label>Nuovo Nome</label><input class="input" name="name" required value="${esc(t.name)}" /></div>
+        </form>`,
+        `<button class="btn" data-action="open-vault">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+      );
+    }
+
+    case 'DELETE_CHAR': {
+      const t = vault.characters.find(c => c.id === m.id);
+      if (!t) return '';
+      return modalShell(
+        'Elimina Personaggio',
+        `<p style="margin:0">Vuoi eliminare definitivamente <strong>${esc(t.name)}</strong> (${esc(t.species)} • ${esc(classSummary(t))})?</p><p style="margin:0;color:var(--text-muted);font-size:12.5px">L'operazione non può essere annullata.</p>`,
+        `<button class="btn" data-action="open-vault">Annulla</button><button class="btn danger-solid" data-action="confirm-delete-char" data-id="${esc(t.id)}">Elimina</button>`
+      );
+    }
+
+    case 'DICE': {
+      const mode = state.rollMode;
+      const hist = state.rollHistory || [];
+      return modalShell(
+        'Lancia-Dadi',
+        `<div class="row-wrap">
+          <button class="chip ${mode === 'NORMAL' ? 'active' : ''}" data-action="set-roll-mode" data-mode="NORMAL">Normale</button>
+          <button class="chip ${mode === 'ADVANTAGE' ? 'active' : ''}" data-action="set-roll-mode" data-mode="ADVANTAGE">Vantaggio</button>
+          <button class="chip ${mode === 'DISADVANTAGE' ? 'active' : ''}" data-action="set-roll-mode" data-mode="DISADVANTAGE">Svantaggio</button>
+        </div>
+        <div class="row-wrap">
+          ${[4, 6, 8, 10, 12, 20, 100].map(d => `<button class="btn tonal" data-action="roll-formula" data-title="1d${d}" data-formula="1d${d}">d${d}</button>`).join('')}
+        </div>
+        <form id="dice-formula-form" data-submit="roll-custom-formula" class="row">
+          <input class="input" name="formula" placeholder="Formula libera (es. 8d6, 2d8+5, 1d20+9)..." required />
+          <button class="btn primary" type="submit">Tira</button>
+        </form>
+        <div class="stack-sm">
+          <strong style="font-size:12px;color:var(--text-muted)">Cronologia tiri</strong>
+          ${hist.length === 0 ? `<div style="font-size:12px;color:var(--text-muted)">Nessun tiro recente.</div>` : hist.slice(0, 10).map(r => `
+            <div class="subcard row-between">
+              <div>
+                <strong>${esc(r.title)}</strong> <span style="font-size:11px;color:var(--text-muted)">(${r.timestamp})</span>
+                <div style="font-size:11.5px;color:var(--text-muted)">${esc(r.formula)} → [${r.rolls.join(', ')}]</div>
+              </div>
+              <strong style="font-size:18px;color:${r.isNat20 ? 'var(--gold)' : r.isNat1 ? 'var(--red)' : 'var(--accent)'}">${r.total}</strong>
+            </div>`).join('')}
+        </div>`
+      );
+    }
+
+    case 'REST': {
+      const availHd = hitDiceAvailable(ch);
+      return modalShell(
+        `Riposo — ${esc(ch.name)}`,
+        `<div class="subcard stack-sm">
+          <strong style="color:var(--accent)">Riposo Breve (1 ora)</strong>
+          <div style="font-size:12px;color:var(--text-muted)">Recupera Pact Magic (Warlock) e risorse da Riposo Breve. Dadi Vita disponibili: ${availHd} (${hitDiceSummary(ch)}).</div>
+          <form id="short-rest-form" data-submit="short-rest" class="form-grid-2">
+            <div class="field"><label>Dadi Vita usati</label><input class="input" type="number" name="hd" min="0" max="${availHd}" value="0" /></div>
+            <div class="field"><label>PF curati</label><input class="input" type="number" name="heal" min="0" value="0" /></div>
+            <button class="btn tonal full" style="grid-column:1/-1" type="submit">Fai Riposo Breve</button>
+          </form>
+        </div>
+        <div class="subcard stack-sm" style="border-color:var(--accent-border)">
+          <strong style="color:var(--green)">Riposo Lungo (8 ore)</strong>
+          <div style="font-size:12px;color:var(--text-muted)">• Ripristina tutti i PF al massimo (${ch.combat.maxHp}), azzera PF temp e TS Morte<br>• Ripristina tutti gli Slot Incantesimo, Pact Magic e risorse<br>• Recupera metà Dadi Vita e riduce Indebolimento di 1</div>
+          <button class="btn primary full" data-action="long-rest">Fai Riposo Lungo</button>
+        </div>`
+      );
+    }
+
+    case 'HP_MODAL': {
+      const c = ch.combat;
+      return modalShell(
+        'Punti Ferita, PF Temporanei & Aid',
+        `<form id="modal-form" data-submit="save-hp-modal" class="stack">
+          <div class="form-grid-2">
+            <div class="field"><label>Applica Danno (-)</label><input class="input" type="number" name="dmg" min="0" placeholder="0" /></div>
+            <div class="field"><label>Applica Cura (+)</label><input class="input" type="number" name="heal" min="0" placeholder="0" /></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field"><label>PF Temporanei</label><input class="input" type="number" name="tempHp" min="0" value="${c.tempHp || 0}" /></div>
+            <div class="field"><label>Bonus PF Max (es. Aid)</label><input class="input" type="number" name="tempMax" min="0" value="${c.tempMaxHpBonus || 0}" /></div>
+          </div>
+        </form>`,
+        `<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Applica</button>`
+      );
+    }
+
+    case 'TEMP_AC': {
+      const c = ch.combat;
+      return modalShell(
+        'Classe Armatura Temporanea',
+        `<div class="row-wrap">
+          <button class="btn tonal sm" data-action="preset-temp-ac" data-bonus="3" data-label="Mage Armor">Mage Armor (+3)</button>
+          <button class="btn tonal sm" data-action="preset-temp-ac" data-bonus="5" data-label="Shield">Shield (+5)</button>
+          <button class="btn tonal sm" data-action="preset-temp-ac" data-bonus="2" data-label="Haste / Copertura ½">+2</button>
+          <button class="btn sm" data-action="preset-temp-ac" data-bonus="0" data-label="">Azzera</button>
+        </div>
+        <form id="modal-form" data-submit="save-temp-ac" class="form-grid-2">
+          <div class="field"><label>Bonus CA (+/-)</label><input class="input" type="number" name="bonus" value="${c.tempAcBonus || 0}" /></div>
+          <div class="field"><label>Etichetta</label><input class="input" name="label" value="${esc(c.tempAcLabel || '')}" placeholder="Es. Shield of Faith" /></div>
+        </form>`,
+        `<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+      );
+    }
+
+    case 'CONDITIONS': {
+      const c = ch.combat;
+      const active = new Set(c.conditions || []);
+      return modalShell(
+        'Condizioni & Concentrazione',
+        `<form id="conc-form" data-submit="save-conc" class="row">
+          <input class="input" name="conc" value="${esc(c.concentratingOn || '')}" placeholder="Incantesimo in Concentrazione (lascia vuoto per togliere)..." />
+          <button class="btn primary" type="submit">Imposta</button>
+        </form>
+        <div class="row-wrap">
+          ${STANDARD_CONDITIONS.map(cd => `<button class="chip ${active.has(cd) ? 'active' : ''}" style="${active.has(cd) ? 'border-color:var(--red);color:var(--red)' : ''}" data-action="toggle-condition" data-cond="${esc(cd)}">${esc(cd)}</button>`).join('')}
+        </div>`
+      );
+    }
+
+    case 'EXHAUSTION': {
+      const lvl = ch.combat.exhaustionLevel || 0;
+      const desc = ['Nessun effetto', '2014: Svantaggio prove | 2024: -2 d20', '2014: Velocità dimezzata | 2024: -4 d20', '2014: Svantaggio attacchi/TS | 2024: -6 d20', '2014: PF Max dimezzati | 2024: -8 d20', '2014: Velocità 0 | 2024: -10 d20', 'Morte'];
+      return modalShell(
+        'Livello Indebolimento (0–6)',
+        `<div class="stack-sm">
+          ${desc.map((d, i) => `<button class="btn ${lvl === i ? 'primary' : ''} full" style="justify-content:flex-start" data-action="set-exhaustion" data-val="${i}"><strong>Liv. ${i}</strong> — ${d}</button>`).join('')}
+        </div>`
+      );
+    }
+
+    case 'FIENDISH':
+      return modalShell(
+        'Fiendish Resilience (Resistenza)',
+        `<div class="row-wrap">
+          <button class="chip ${!ch.combat.fiendishResilienceType ? 'active' : ''}" data-action="set-fiendish" data-val="">Nessuna</button>
+          ${DAMAGE_TYPES.map(d => `<button class="chip ${ch.combat.fiendishResilienceType === d ? 'active' : ''}" data-action="set-fiendish" data-val="${esc(d)}">${esc(d)}</button>`).join('')}
+        </div>`
+      );
+
+    case 'FONT_OF_MAGIC': {
+      const spRes = (ch.resources || []).find(r => (r.name || '').toLowerCase().includes('stregoneria') || (r.name || '').toLowerCase().includes('sorcery'));
+      const curSp = spRes ? spRes.current : 0;
+      const maxSp = spRes ? spRes.max : 0;
+      const slots = (ch.spellcasting && ch.spellcasting.standardSlots) || [];
+      return modalShell(
+        `Font of Magic — ${curSp}/${maxSp} Punti Stregoneria`,
+        `<div class="subcard stack-sm">
+          <strong>Crea / Recupera Slot da SP</strong>
+          <div class="row-wrap">
+            ${Object.entries(SORCERY_SLOT_COST).map(([lvl, cost]) => `<button class="btn tonal sm" ${curSp < cost ? 'disabled' : ''} data-action="create-slot-sp" data-level="${lvl}">Slot ${lvl}° (-${cost} SP)</button>`).join('')}
+          </div>
+        </div>
+        <div class="subcard stack-sm">
+          <strong>Converti Slot in SP</strong>
+          <div class="row-wrap">
+            ${slots.filter(s => (s.maxSlots - s.usedSlots) > 0).map(s => `<button class="btn sm" data-action="convert-slot-sp" data-level="${s.level}">Sacrifica ${s.level}° (+${s.level} SP)</button>`).join('') || '<span style="font-size:12px;color:var(--text-muted)">Nessuno slot disponibile.</span>'}
+          </div>
+        </div>`
+      );
+    }
+
+    case 'BASTION':
+      return modalShell(
+        'Bastion of Law (Clockwork Soul)',
+        `<div class="stack">
+          <div style="font-size:12.5px;color:var(--text-muted)">Spendi 1–5 Punti Stregoneria per creare uno scudo di d8; quando il bersaglio subisce danni puoi tirare i d8 e ridurre il danno!</div>
+          <div class="row-wrap">
+            ${[1, 2, 3, 4, 5].map(n => `<button class="btn tonal" data-action="roll-formula" data-title="Bastion of Law (${n}d8)" data-formula="${n}d8">Tira ${n}d8</button>`).join('')}
+          </div>
+        </div>`
+      );
+
+    case 'LEVEL_UP': {
+      const c0 = ch.classes[0];
+      const avgHp = Math.floor((c0.hitDie || 8) / 2) + 1 + abilityModifier(ch, 'CON');
+      return modalShell(
+        `Sali di Livello — ${esc(ch.name)}`,
+        `<form id="modal-form" data-submit="level-up" class="stack">
+          <div class="field"><label>Classe da far salire</label>
+            <select class="select" name="classIdx">${ch.classes.map((c, i) => `<option value="${i}">${esc(c.className)} (Liv. ${c.level} → ${c.level + 1}, d${c.hitDie})</option>`).join('')}</select>
+          </div>
+          <div class="field"><label>Aumento PF Max (media suggerita: +${Math.max(1, avgHp)})</label>
+            <input class="input" type="number" name="hpGain" min="1" value="${Math.max(1, avgHp)}" required />
+          </div>
+          <label class="row" style="font-size:13px"><input type="checkbox" name="autoSlots" checked /> Aggiorna automaticamente Slot Incantesimo / SP</label>
+        </form>`,
+        `<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Conferma Level Up</button>`
+      );
+    }
+
+    case 'EDIT_CHAR': {
+      const c0 = ch.classes[0] || { className: 'Avventuriero', subclass: '', level: 1, hitDie: 8 };
+      return modalShell(
+        'Modifica Scheda Personaggio',
+        `<form id="modal-form" data-submit="edit-char" class="stack">
+          <div class="form-grid-2">
+            <div class="field"><label>Nome</label><input class="input" name="name" value="${esc(ch.name)}" required /></div>
+            <div class="field"><label>Specie</label><input class="input" name="species" value="${esc(ch.species)}" /></div>
+          </div>
+          <div class="form-grid-3">
+            <div class="field"><label>Classe</label><input class="input" name="className" value="${esc(c0.className)}" /></div>
+            <div class="field"><label>Sottoclasse</label><input class="input" name="subclass" value="${esc(c0.subclass || '')}" /></div>
+            <div class="field"><label>Livello</label><input class="input" type="number" name="level" min="1" max="20" value="${c0.level}" /></div>
+          </div>
+          <div class="form-grid-3">
+            ${ABILITIES.map(a => `<div class="field"><label>${a.shortIt}</label><input class="input" type="number" name="ab_${a.key}" min="1" max="30" value="${ch.abilityScores[a.key] ?? 10}" /></div>`).join('')}
+          </div>
+          <div class="form-grid-3">
+            <div class="field"><label>CA Base</label><input class="input" type="number" name="ac" value="${ch.combat.armorClass}" /></div>
+            <div class="field"><label>PF Max</label><input class="input" type="number" name="maxHp" value="${ch.combat.maxHp}" /></div>
+            <div class="field"><label>Velocità</label><input class="input" name="speed" value="${esc(ch.combat.speedText)}" /></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field"><label>Colore Tema</label>
+              <select class="select" name="accent">${Object.entries(ACCENTS).map(([k, v]) => `<option value="${k}" ${ch.accent === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+            </div>
+            <div class="field"><label>Edizione</label>
+              <select class="select" name="ruleset">${Object.entries(RULESET_LABELS).map(([k, v]) => `<option value="${k}" ${ch.ruleset === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+            </div>
+          </div>
+        </form>`,
+        `<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva Scheda</button>`
+      );
+    }
+
+    case 'EDIT_ATTACK': {
+      const a = m.item || { id: '', name: '', hitBonus: '+5', damage: '1d8+3', damageType: 'Tagliente', notes: '' };
+      return modalShell(
+        a.id ? 'Modifica Attacco' : 'Nuovo Attacco',
+        `<form id="modal-form" data-submit="save-attack" class="stack">
+          <input type="hidden" name="id" value="${esc(a.id)}" />
+          <div class="field"><label>Nome</label><input class="input" name="name" required value="${esc(a.name)}" /></div>
+          <div class="form-grid-3">
+            <div class="field"><label>Colpire</label><input class="input" name="hitBonus" value="${esc(a.hitBonus)}" /></div>
+            <div class="field"><label>Danni</label><input class="input" name="damage" value="${esc(a.damage)}" /></div>
+            <div class="field"><label>Tipo</label><input class="input" name="damageType" value="${esc(a.damageType)}" /></div>
+          </div>
+          <div class="field"><label>Note</label><input class="input" name="notes" value="${esc(a.notes)}" /></div>
+        </form>`,
+        `${a.id ? `<button class="btn red" data-action="delete-attack" data-id="${esc(a.id)}">Elimina</button>` : ''}<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+      );
+    }
+
+    case 'EDIT_RESOURCE': {
+      const r = m.item || { id: '', name: '', current: 1, max: 1, recovery: 'LONG_REST', description: '' };
+      return modalShell(
+        r.id ? 'Modifica Risorsa' : 'Nuova Risorsa',
+        `<form id="modal-form" data-submit="save-resource" class="stack">
+          <input type="hidden" name="id" value="${esc(r.id)}" />
+          <div class="field"><label>Nome</label><input class="input" name="name" required value="${esc(r.name)}" /></div>
+          <div class="form-grid-3">
+            <div class="field"><label>Attuali</label><input class="input" type="number" name="current" value="${r.current}" /></div>
+            <div class="field"><label>Massime</label><input class="input" type="number" name="max" value="${r.max}" /></div>
+            <div class="field"><label>Recupero</label>
+              <select class="select" name="recovery">
+                <option value="SHORT_REST" ${r.recovery === 'SHORT_REST' ? 'selected' : ''}>Riposo Breve</option>
+                <option value="LONG_REST" ${r.recovery === 'LONG_REST' ? 'selected' : ''}>Riposo Lungo</option>
+                <option value="DAWN" ${r.recovery === 'DAWN' ? 'selected' : ''}>Alba</option>
+                <option value="MANUAL" ${r.recovery === 'MANUAL' ? 'selected' : ''}>Manuale</option>
+              </select>
+            </div>
+          </div>
+          <div class="field"><label>Descrizione</label><input class="input" name="description" value="${esc(r.description || '')}" /></div>
+        </form>`,
+        `${r.id ? `<button class="btn red" data-action="delete-resource" data-id="${esc(r.id)}">Elimina</button>` : ''}<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+      );
+    }
+
+    case 'EDIT_SPELL': {
+      const s = m.item || { id: '', name: '', level: 1, castingTime: '1A', range: '18 m', components: 'V, S', duration: 'Istantanea', saveOrAttack: '', damageFormula: '', concentration: false, ritual: false, description: '' };
+      return modalShell(
+        s.id ? 'Modifica Incantesimo' : 'Nuovo Incantesimo',
+        `<form id="modal-form" data-submit="save-spell" class="stack">
+          <input type="hidden" name="id" value="${esc(s.id)}" />
+          <div class="form-grid-2">
+            <div class="field"><label>Nome</label><input class="input" name="name" required value="${esc(s.name)}" /></div>
+            <div class="field"><label>Livello (0 = Trucchetto)</label><input class="input" type="number" name="level" min="0" max="9" value="${s.level}" /></div>
+          </div>
+          <div class="form-grid-3">
+            <div class="field"><label>Tempo (1A/1BA/1R)</label><input class="input" name="castingTime" value="${esc(s.castingTime)}" /></div>
+            <div class="field"><label>Gittata</label><input class="input" name="range" value="${esc(s.range)}" /></div>
+            <div class="field"><label>Durata</label><input class="input" name="duration" value="${esc(s.duration)}" /></div>
+          </div>
+          <div class="form-grid-3">
+            <div class="field"><label>Componenti</label><input class="input" name="components" value="${esc(s.components)}" /></div>
+            <div class="field"><label>TS / Attacco</label><input class="input" name="saveOrAttack" value="${esc(s.saveOrAttack || '')}" /></div>
+            <div class="field"><label>Dadi Danno</label><input class="input" name="damageFormula" value="${esc(s.damageFormula || '')}" placeholder="Es. 8d6" /></div>
+          </div>
+          <div class="row-wrap">
+            <label class="row"><input type="checkbox" name="concentration" ${s.concentration ? 'checked' : ''} /> Concentrazione</label>
+            <label class="row"><input type="checkbox" name="ritual" ${s.ritual ? 'checked' : ''} /> Rituale</label>
+          </div>
+          <div class="field"><label>Descrizione</label><textarea class="textarea" name="description">${esc(s.description || '')}</textarea></div>
+        </form>`,
+        `${s.id ? `<button class="btn red" data-action="delete-spell" data-id="${esc(s.id)}">Elimina</button>` : ''}<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+      );
+    }
+
+    case 'EDIT_FEATURE': {
+      const f = m.item || { id: '', name: '', category: 'CLASS', source: '', actionType: '', description: '' };
+      return modalShell(
+        f.id ? 'Modifica Tratto' : 'Nuovo Tratto / Talento',
+        `<form id="modal-form" data-submit="save-feature" class="stack">
+          <input type="hidden" name="id" value="${esc(f.id)}" />
+          <div class="field"><label>Nome</label><input class="input" name="name" required value="${esc(f.name)}" /></div>
+          <div class="form-grid-2">
+            <div class="field"><label>Categoria</label>
+              <select class="select" name="category">
+                ${[['CLASS', 'Classe'], ['SPECIES', 'Specie'], ['FEAT', 'Talento'], ['INVOCATION', 'Invocazione'], ['METAMAGIC', 'Metamagia'], ['HOMEBREW', 'Homebrew']].map(([k, v]) => `<option value="${k}" ${f.category === k ? 'selected' : ''}>${v}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field"><label>Fonte</label><input class="input" name="source" value="${esc(f.source || '')}" /></div>
+          </div>
+          <div class="field"><label>Descrizione</label><textarea class="textarea" name="description">${esc(f.description || '')}</textarea></div>
+        </form>`,
+        `${f.id ? `<button class="btn red" data-action="delete-feature" data-id="${esc(f.id)}">Elimina</button>` : ''}<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+      );
+    }
+
+    case 'EDIT_ITEM': {
+      const it = m.item || { id: '', name: '', quantity: 1, weightLb: 0, equipped: false, attuned: false, notes: '' };
+      return modalShell(
+        it.id ? 'Modifica Oggetto' : 'Nuovo Oggetto Zaino',
+        `<form id="modal-form" data-submit="save-item" class="stack">
+          <input type="hidden" name="id" value="${esc(it.id)}" />
+          <div class="field"><label>Nome</label><input class="input" name="name" required value="${esc(it.name)}" /></div>
+          <div class="form-grid-2">
+            <div class="field"><label>Quantità</label><input class="input" type="number" name="quantity" min="0" value="${it.quantity}" /></div>
+            <div class="field"><label>Peso (lb.)</label><input class="input" type="number" step="0.1" name="weightLb" min="0" value="${it.weightLb}" /></div>
+          </div>
+          <div class="row-wrap">
+            <label class="row"><input type="checkbox" name="equipped" ${it.equipped ? 'checked' : ''} /> Equipaggiato</label>
+            <label class="row"><input type="checkbox" name="attuned" ${it.attuned ? 'checked' : ''} /> Sintonizzato</label>
+          </div>
+          <div class="field"><label>Note</label><textarea class="textarea" name="notes">${esc(it.notes || '')}</textarea></div>
+        </form>`,
+        `${it.id ? `<button class="btn red" data-action="delete-item" data-id="${esc(it.id)}">Elimina</button>` : ''}<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+      );
+    }
+
+    case 'COINS': {
+      const inv = ch.inventory || {};
+      return modalShell(
+        'Modifica Monete',
+        `<form id="modal-form" data-submit="save-coins" class="form-grid-3">
+          <div class="field"><label>CP (Rame)</label><input class="input" type="number" name="cp" value="${inv.cp || 0}" /></div>
+          <div class="field"><label>SP (Argento)</label><input class="input" type="number" name="sp" value="${inv.sp || 0}" /></div>
+          <div class="field"><label>EP (Electrum)</label><input class="input" type="number" name="ep" value="${inv.ep || 0}" /></div>
+          <div class="field"><label>GP (Oro)</label><input class="input" type="number" name="gp" value="${inv.gp || 0}" /></div>
+          <div class="field"><label>PP (Platino)</label><input class="input" type="number" name="pp" value="${inv.pp || 0}" /></div>
+        </form>`,
+        `<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+      );
+    }
+
+    case 'NOTES':
+      return modalShell(
+        'Storia & Appunti',
+        `<form id="modal-form" data-submit="save-notes" class="stack">
+          <div class="field"><label>Storia Personale</label><textarea class="textarea" style="min-height:140px" name="backstory">${esc(ch.profile?.backstory || '')}</textarea></div>
+          <div class="field"><label>Appunti di Sessione</label><textarea class="textarea" style="min-height:110px" name="sessionNotes">${esc(ch.profile?.sessionNotes || '')}</textarea></div>
+        </form>`,
+        `<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+      );
+
+    case 'EDIT_JOURNAL': {
+      const j = m.item || { id: '', type: 'SESSION', title: '', content: '' };
+      return modalShell(
+        j.id ? 'Modifica Voce Diario' : 'Nuova Voce Diario',
+        `<form id="modal-form" data-submit="save-journal" class="stack">
+          <input type="hidden" name="id" value="${esc(j.id)}" />
+          <div class="field"><label>Tipo</label>
+            <select class="select" name="type">
+              <option value="SESSION" ${j.type === 'SESSION' ? 'selected' : ''}>Sessione</option>
+              <option value="NPC" ${j.type === 'NPC' ? 'selected' : ''}>PNG (Personaggio)</option>
+              <option value="QUEST" ${j.type === 'QUEST' ? 'selected' : ''}>Missione</option>
+            </select>
+          </div>
+          <div class="field"><label>Titolo</label><input class="input" name="title" required value="${esc(j.title)}" /></div>
+          <div class="field"><label>Contenuto</label><textarea class="textarea" name="content">${esc(j.content || '')}</textarea></div>
+        </form>`,
+        `${j.id ? `<button class="btn red" data-action="delete-journal" data-id="${esc(j.id)}">Elimina</button>` : ''}<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+      );
+    }
+
+    case 'MAP_PIN':
+      return modalShell(
+        'Posiziona Segnaposto sulla Mappa',
+        `<form id="modal-form" data-submit="add-map-pin" class="stack">
+          <input type="hidden" name="nx" value="${m.nx}" />
+          <input type="hidden" name="ny" value="${m.ny}" />
+          <div class="field"><label>Nome Luogo / Pin</label><input class="input" name="title" required placeholder="Es. Waterdeep, Dungeon, Accampamento..." /></div>
+          <div class="field"><label>Note (opzionale)</label><input class="input" name="note" placeholder="Appunti..." /></div>
+          <label class="row"><input type="checkbox" name="isParty" checked /> Imposta come posizione attuale del gruppo ("Siamo qui")</label>
+        </form>`,
+        `<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Posiziona</button>`
+      );
+
+    case 'RENAME_MAP': {
+      const mp = state.activeMap;
+      if (!mp) return '';
+      return modalShell(
+        'Rinomina Mappa',
+        `<form id="modal-form" data-submit="rename-map" class="stack">
+          <div class="field"><label>Nome Mappa</label><input class="input" name="name" required value="${esc(mp.name)}" /></div>
+          <div class="field"><label>Sottotitolo / Regione</label><input class="input" name="subtitle" value="${esc(mp.regionSubtitle || '')}" /></div>
+        </form>`,
+        `<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+      );
+    }
+
+    case 'MAP_SEARCH': {
+      const mp = state.activeMap;
+      const pins = (mp && mp.pins) || [];
+      const landmarks = getLandmarksForMap(mp);
+      return modalShell(
+        'Luoghi & Segnaposto',
+        `<div class="stack-sm">
+          <strong style="font-size:12px;color:var(--accent)">Segnaposto su questa mappa (${pins.length})</strong>
+          ${pins.map(p => `
+            <div class="subcard row-between">
+              <div style="cursor:pointer;flex:1" data-action="focus-map-point" data-x="${p.normX}" data-y="${p.normY}">
+                <strong>${esc(p.title)}</strong>${p.isPartyLocation ? ' <span class="badge red">Gruppo</span>' : ''}
+                ${p.note ? `<div style="font-size:11.5px;color:var(--text-muted)">${esc(p.note)}</div>` : ''}
+              </div>
+              <button class="icon-btn sm danger" data-action="delete-map-pin" data-id="${esc(p.id)}">${icon('trash', 14)}</button>
+            </div>`).join('') || '<div style="font-size:12px;color:var(--text-muted)">Nessun pin salvato. Fai doppio clic sulla mappa per aggiungerne uno.</div>'}
+          ${landmarks.length ? `<strong style="font-size:12px;color:var(--accent);margin-top:6px">Città & Regioni di Faerûn</strong>
+            ${landmarks.map(lm => `
+              <div class="subcard row-between" style="cursor:pointer" data-action="focus-map-point" data-x="${lm.x}" data-y="${lm.y}">
+                <div><strong>${esc(lm.name)}</strong><div style="font-size:11.5px;color:var(--text-muted)">${esc(lm.subtitle)}</div></div>
+                <button class="btn tonal sm" data-action="move-party-landmark" data-x="${lm.x}" data-y="${lm.y}" data-name="${esc(lm.name)}">Siamo qui</button>
+              </div>`).join('')}` : ''}
+        </div>`
+      );
+    }
+
+    default:
+      return '';
+  }
+}
+
+export function renderPrintSheet(ch) {
+  if (!ch) return '';
+  const sc = ch.spellcasting;
+  return `
+    <div class="print-header">
+      <div>
+        <h1 style="margin:0;font-family:Georgia,serif">${esc(ch.name)}</h1>
+        <div>${esc(ch.species)} • ${esc(classSummary(ch))} • ${RULESET_LABELS[ch.ruleset] || ch.ruleset}</div>
+      </div>
+      <div style="text-align:right">
+        <div><strong>CA:</strong> ${effectiveArmorClass(ch)} • <strong>PF:</strong> ${ch.combat.currentHp}/${effectiveMaxHp(ch)} • <strong>Vel.:</strong> ${esc(ch.combat.speedText)}</div>
+        <div><strong>CD Magia:</strong> ${sc ? (8 + abilityModifier(ch, sc.ability) + Math.floor(((ch.classes.reduce((a, b) => a + b.level, 0)) - 1) / 4) + 2) : '—'} • <strong>Giocatore:</strong> ${esc(ch.playerName)}</div>
+      </div>
+    </div>
+    <div class="print-grid">
+      <div class="print-box">
+        <h4>Caratteristiche</h4>
+        <div style="display:grid;grid-template-columns:repeat(6,1fr);text-align:center;gap:4px">
+          ${ABILITIES.map(a => `<div><strong>${a.shortIt}</strong><div>${formatSigned(abilityModifier(ch, a.key))}</div><small>${ch.abilityScores[a.key] ?? 10}</small></div>`).join('')}
+        </div>
+      </div>
+      <div class="print-box">
+        <h4>Attacchi</h4>
+        ${(ch.attacks || []).map(a => `<div><strong>${esc(a.name)}</strong>: ${esc(a.hitBonus)} • ${esc(a.damage)} ${esc(a.damageType)}</div>`).join('') || '—'}
+      </div>
+      <div class="print-box">
+        <h4>Incantesimi (${sc ? (sc.spells || []).length : 0})</h4>
+        ${sc ? (sc.spells || []).map(s => `<div><strong>[L${s.level}] ${esc(s.name)}</strong> (${esc(s.castingTime)}, ${esc(s.range)})${s.damageFormula ? ` — ${esc(s.damageFormula)}` : ''}</div>`).join('') : '—'}
+      </div>
+      <div class="print-box">
+        <h4>Tratti & Equipaggiamento</h4>
+        ${(ch.features || []).map(f => `<div>• <strong>${esc(f.name)}</strong></div>`).join('')}
+        <hr style="border:0;border-top:1px solid #ddd;margin:6px 0">
+        <div><strong>Monete:</strong> ${ch.inventory?.gp || 0} MO, ${ch.inventory?.sp || 0} MA, ${ch.inventory?.cp || 0} MR</div>
+        ${(ch.inventory?.items || []).map(i => `<div>• ${esc(i.name)} (x${i.quantity})</div>`).join('')}
+      </div>
+    </div>`;
+}

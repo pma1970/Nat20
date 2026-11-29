@@ -1,0 +1,24 @@
+{
+  "name": "Nat20 — Scheda D&D 5e Offline",
+  "short_name": "Nat20",
+  "description": "Scheda personaggio D&D 5e (2014 + 2024 + Homebrew) 100% locale e offline con Compendio completo e Mappe interattive.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#131419",
+  "theme_color": "#131419",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -70,6 +70,17 @@ cd GrimoireDND
 ### 3. Pubblicare l'APK su GitHub Releases (per scaricarlo da smartphone/tablet)
 Gli `.apk` sono esclusi da Git (`.gitignore`) per non appesantire il repository. Per renderlo scaricabile direttamente da GitHub:
 1. Vai su `https://github.com/pma1970/Nat20/releases/new`.
-2. Inserisci un tag (es. `v1.0.0`) e un titolo (es. `Nat20 v1.0`).
+2. Inserisci un tag (es. `v1.1.0`) e un titolo.
 3. Trascina il file `Nat20-v1.0.apk` nel riquadro **"Attach binaries"** e clicca **Publish release**.
 4. Dal browser del tuo smartphone o tablet ti basterà aprire `https://github.com/pma1970/Nat20/releases/latest` per scaricare e installare l'APK con un tocco!
+
+---
+
+## Versione Web SPA / PWA Offline (`web/`) — iPhone, iPad, PC, Mac e Android
+Nella cartella [`web/`](web/) è presente la **Single Page Application / Progressive Web App** di **Nat20** con le stesse funzionalità dell'app Android (Vista Tavolo 3 colonne, Compendio completo a 5 schede, Mappe HD interattive con zoom 12×, Lancia-dadi, Riposi, TS Morte, Concentrazione automatica, Export/Import JSON 100% compatibile con Android, Stampa PDF A4 e Service Worker offline).
+
+### Attivare la pubblicazione automatica su GitHub Pages
+Il workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) pubblica automaticamente `web/` ad ogni push su `main`:
+1. Su GitHub vai su **Settings → Pages**.
+2. Alla voce **Build and deployment → Source** seleziona **GitHub Actions**.
+3. Dopo il primo deploy l'app sarà raggiungibile su: **`https://pma1970.github.io/Nat20/`** (e installabile offline su iPhone/iPad/PC tramite *"Aggiungi a schermata Home"* / *"Installa app"*).
