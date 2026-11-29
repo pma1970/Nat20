@@ -352,10 +352,11 @@ fun MapsSectionContent(
                         val pos = normToScreen(lm.normX, lm.normY)
                         val visible = pos.x in -120f..(viewportSize.width + 120f) &&
                             pos.y in -60f..(viewportSize.height + 60f)
-                        val showAtCurrentZoom = when (lm.kind) {
+                        val isSelectedLm = (selection as? MapSelection.Landmark)?.landmark?.id == lm.id
+                        val showAtCurrentZoom = isSelectedLm || when (lm.kind) {
                             LandmarkKind.METROPOLIS, LandmarkKind.SEA, LandmarkKind.REGION -> true
-                            LandmarkKind.CITY, LandmarkKind.LANDMARK -> scale >= 1.0f
-                            LandmarkKind.TOWN -> scale >= 1.35f || builtInSpec.key == SeedMaps.KEY_SWORD_COAST
+                            LandmarkKind.CITY, LandmarkKind.LANDMARK -> scale >= 1.35f
+                            LandmarkKind.TOWN -> scale >= 1.9f
                         }
                         if (visible && showAtCurrentZoom) {
                             val isSelected = (selection as? MapSelection.Landmark)?.landmark?.id == lm.id
@@ -587,8 +588,7 @@ fun MapsSectionContent(
                     showLocationsDialog = false
                 },
                 onJumpToLandmark = { lm ->
-                    val targetZoom = if (nonNullMap.builtInKey == SeedMaps.KEY_FAERUN_ILLUSTRATED) 4.2f else 2.8f
-                    focusOn(lm.normX, lm.normY, maxOf(scale, targetZoom))
+                    focusOn(lm.normX, lm.normY, maxOf(scale, 2.8f))
                     selection = MapSelection.Landmark(lm)
                     showLocationsDialog = false
                 },
@@ -825,7 +825,8 @@ private fun BuiltInAtlasCanvas(
             drawLine(gridColor, toCanvas(0f, f), toCanvas(1f, f), strokeWidth = 1f)
         }
 
-        // Landmasses
+        // Landmasses with soft coastal shallow-water halo
+        val shallowWater = if (darkTheme) Color(0x442A4C72) else Color(0x558BC0D4)
         spec.landMasses.forEach { poly ->
             val path = Path().apply {
                 poly.points.forEachIndexed { idx, (px, py) ->
@@ -834,6 +835,7 @@ private fun BuiltInAtlasCanvas(
                 }
                 close()
             }
+            drawPath(path, color = shallowWater, style = Stroke(width = (10f * min(scale, 2.2f))))
             drawPath(path, color = landColor)
             drawPath(path, color = coastStroke, style = Stroke(width = (2.2f * min(scale, 2.5f))))
         }
@@ -891,8 +893,9 @@ private fun BuiltInAtlasCanvas(
             drawPath(path, color = roadColor, style = Stroke(width = 2.2f, pathEffect = dash))
         }
 
-        // Mountain peaks
+        // Mountain peaks (two-tone shaded peaks for crisp atlas readability)
         val peakSize = 10f * min(scale, 2.2f)
+        val mountainShade = if (darkTheme) Color(0xFF394050) else Color(0xFF776854)
         spec.mountains.forEach { (mx, my) ->
             val c = toCanvas(mx, my)
             val mPath = Path().apply {
@@ -901,8 +904,15 @@ private fun BuiltInAtlasCanvas(
                 lineTo(c.x - peakSize * 0.9f, c.y + peakSize * 0.65f)
                 close()
             }
-            drawPath(mPath, color = mountainColor.copy(alpha = 0.7f))
-            drawPath(mPath, color = mountainColor, style = Stroke(width = 1.4f))
+            val rightSlope = Path().apply {
+                moveTo(c.x, c.y - peakSize)
+                lineTo(c.x + peakSize * 0.9f, c.y + peakSize * 0.65f)
+                lineTo(c.x + peakSize * 0.05f, c.y + peakSize * 0.65f)
+                close()
+            }
+            drawPath(mPath, color = mountainColor.copy(alpha = 0.72f))
+            drawPath(rightSlope, color = mountainShade.copy(alpha = 0.65f))
+            drawPath(mPath, color = mountainColor, style = Stroke(width = 1.3f))
         }
 
         // Map Border Frame & Subtle Compass Rose (top-left of map)

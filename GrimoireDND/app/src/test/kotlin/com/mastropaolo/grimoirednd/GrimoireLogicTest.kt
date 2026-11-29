@@ -120,13 +120,13 @@ class GrimoireLogicTest {
     @Test
     fun forgottenRealmsMapsAndPinsSerializeCleanly() {
         val maps = SeedMaps.defaultMaps()
-        assertEquals(3, maps.size)
-        assertNotNull(SeedMaps.assetPathFor(maps[0].builtInKey))
+        assertEquals(2, maps.size)
+        assertNotNull(SeedMaps.specFor(maps[0].builtInKey))
         assertNotNull(SeedMaps.specFor(maps[1].builtInKey))
-        assertNotNull(SeedMaps.specFor(maps[2].builtInKey))
+        assertTrue(SeedMaps.specFor(SeedMaps.KEY_FAERUN)!!.landmarks.size >= 35)
+        assertTrue(SeedMaps.specFor(SeedMaps.KEY_SWORD_COAST)!!.landmarks.size >= 30)
         assertTrue(SeedMaps.specFor(SeedMaps.KEY_SWORD_COAST)!!.landmarks.any { it.name == "Waterdeep" })
         assertTrue(SeedMaps.specFor(SeedMaps.KEY_FAERUN)!!.landmarks.any { it.name.contains("Cormyr") })
-        assertTrue(SeedMaps.searchableLandmarksFor(SeedMaps.KEY_FAERUN_ILLUSTRATED).any { it.name == "Waterdeep" })
 
         val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
         val vault = GrimoireVault(
@@ -136,8 +136,8 @@ class GrimoireLogicTest {
             maps = maps
         )
         val decoded = json.decodeFromString(GrimoireVault.serializer(), json.encodeToString(GrimoireVault.serializer(), vault))
-        assertEquals(3, decoded.maps.size)
-        assertEquals("Faerûn HD (Illustrata)", decoded.maps[0].name)
+        assertEquals(2, decoded.maps.size)
+        assertEquals("Faerûn (Atlante Dettagliato)", decoded.maps[0].name)
         assertTrue(decoded.maps[0].pins.any { it.isPartyLocation })
     }
 

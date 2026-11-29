@@ -1,5 +1,5 @@
 // All Modals & Editors for Nat20 Web SPA
-export const APP_VERSION = '1.2.1';
+export const APP_VERSION = '1.2.2';
 import { icon } from './icons.js';
 import { esc } from './sections.js';
 import {

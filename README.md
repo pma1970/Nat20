@@ -2,13 +2,13 @@
 
 Ecosistema **100% locale e offline** per gestire le schede personaggio di D&D 5e (**2014 + 2024 + Homebrew**) su **Android** (app nativa in Kotlin + Jetpack Compose Material 3) e su **iPhone, iPad, PC e Mac** (Web App / PWA offline su **[https://pma1970.github.io/Nat20/](https://pma1970.github.io/Nat20/)**), senza alcun server esterno.
 
-- **Ultima Release APK Android (`v1.2.1`)**: [Scarica da GitHub Releases](https://github.com/pma1970/Nat20/releases/latest)
+- **Ultima Release APK Android (`v1.2.2`)**: [Scarica da GitHub Releases](https://github.com/pma1970/Nat20/releases/latest)
 - **Web App / PWA (iOS, iPadOS, PC, Mac, Android)**: [https://pma1970.github.io/Nat20/](https://pma1970.github.io/Nat20/)
 
 ---
 
 ## Versione Web SPA / PWA Offline (`web/`) — iPhone, iPad, PC, Mac e Android
-Nella cartella [`web/`](web/) è presente la **Single Page Application / Progressive Web App** di **Nat20** con parità 1:1 rispetto all'app Android (Vista Tavolo 3 colonne, Compendio bilingue a 5 schede, tutte e 3 le Mappe interattive dei Forgotten Realms — *Faerûn HD*, *Costa della Spada* e *Faerûn Atlante* — con zoom 12×, Lancia-dadi, Riposi, TS Morte, Concentrazione automatica, Export/Import JSON 100% compatibile con Android, Stampa PDF A4 integrale, avviso aggiornamento automatico e Service Worker offline).
+Nella cartella [`web/`](web/) è presente la **Single Page Application / Progressive Web App** di **Nat20** con parità 1:1 rispetto all'app Android (Vista Tavolo 3 colonne, Compendio bilingue a 5 schede, **Atlante Dettagliato dei Forgotten Realms** — *Faerûn* 40 luoghi + *Costa della Spada* 32 luoghi — con zoom 12× e dettaglio progressivo, Lancia-dadi, Riposi, TS Morte, Concentrazione automatica, Export/Import JSON 100% compatibile con Android, Stampa PDF A4 integrale, avviso aggiornamento automatico e Service Worker offline).
 
 - **Live su GitHub Pages**: **[https://pma1970.github.io/Nat20/](https://pma1970.github.io/Nat20/)** (installabile offline su iPhone/iPad/PC tramite *"Aggiungi a schermata Home"* / *"Installa app"*).
 - **Deploy automatico**: il workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) aggiorna automaticamente GitHub Pages ad ogni `git push` su `main`.
@@ -41,7 +41,7 @@ Nella cartella [`web/`](web/) è presente la **Single Page Application / Progres
     - **Regole Rapide & Condizioni (`28`)**: tutte le **15 Condizioni 5e** in Italiano (con pulsante per applicarle/rimuoverle subito sul PG attivo), Azioni in Combattimento, Copertura, Luce/Oscurità, Caduta, Concentrazione e Indebolimento (2014 vs 2024).
     - **Opzioni di Classe & Talenti (`60`)**: Invocazioni Occulte (Warlock), Metamagia (Stregone), Talenti, Stili di Combattimento e Manovre, con aggiunta 1-tap ai **Tratti** del PG.
   - **Zaino con Sintonizzazione (`X/3`)**, filtri Equipaggiati/Sintonizzati e **Diario di Campagna** (*Sessioni, PNG, Missioni*).
-  - **Sezione Mappe interattive offline**: **Faerûn HD (Illustrata)**, **Costa della Spada** e **Faerûn (Atlante)** con zoom fluido fino a **12×**, ricerca **Luoghi & Pin**, segnalino **"Siamo qui"**, segnaposto custom, **Rinomina Mappa** e **Importa Mappa** da immagini locali (PNG/JPG).
+  - **Sezione Mappe & Atlante Dettagliato dei Forgotten Realms (offline)**: **Faerûn (Atlante Dettagliato — 40 luoghi)** e **Costa della Spada (Dettagliata — 32 luoghi)** in cartografia vettoriale ad alta nitidezza (alone marino costiero, picchi ombreggiati, foreste, deserti, ghiacciai, mari interni, fiumi, rotte commerciali e dettaglio progressivo allo zoom fino a **12×**), ricerca **Luoghi & Pin**, segnalino **"Siamo qui"**, segnaposto custom, **Rinomina Mappa** e **Importa Mappa** da immagini locali (PNG/JPG).
   - **Tema Scuro / Chiaro**, accenti per personaggio e **Schermo sempre acceso** (*Keep Screen On*).
 
 ---
@@ -86,9 +86,9 @@ cd GrimoireDND
   ```
 
 ### 3. Pubblicare l'APK su GitHub Releases (per scaricarlo da smartphone/tablet)
-Gli `.apk` sono esclusi da Git (`.gitignore`) per non appesantire il repository. Con **GitHub CLI (`gh`)** la pubblicazione è automatica in un comando (es. per `v1.2.0`):
+Gli `.apk` sono esclusi da Git (`.gitignore`) per non appesantire il repository. Con **GitHub CLI (`gh`)** la pubblicazione è automatica in un comando (es. per `v1.2.2`):
 ```powershell
-gh release create v1.2.0 "Nat20-v1.2.0.apk" --repo pma1970/Nat20 --title "Nat20 v1.2.0" --latest
+gh release create v1.2.2 "Nat20-v1.2.2.apk" --repo pma1970/Nat20 --title "Nat20 v1.2.2" --latest
 ```
 Dal browser del tuo smartphone o tablet ti basterà aprire **[https://github.com/pma1970/Nat20/releases/latest](https://github.com/pma1970/Nat20/releases/latest)** per scaricare e installare l'APK con un tocco!
 

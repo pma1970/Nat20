@@ -230,16 +230,30 @@ class CharacterRepository(private val context: Context) {
             )
         }
         val seedMaps = SeedMaps.defaultMaps()
-        val existingMapIds = vault.maps.map { it.id }.toSet()
+        val seedById = seedMaps.associateBy { it.id }
+        // Remove retired illustrated map (faerun_5e.jpg) while preserving user pins & custom imported maps
+        val cleanedExistingMaps = vault.maps
+            .filterNot { it.builtInKey == SeedMaps.LEGACY_KEY_FAERUN_ILLUSTRATED || it.id == "map-fr-faerun-hd" }
+            .map { existing ->
+                val seed = seedById[existing.id]
+                if (seed != null && existing.builtInKey != null) {
+                    existing.copy(regionSubtitle = seed.regionSubtitle)
+                } else {
+                    existing
+                }
+            }
+        val existingMapIds = cleanedExistingMaps.map { it.id }.toSet()
         val missingSeedMaps = seedMaps.filterNot { it.id in existingMapIds }
-        val ensuredMaps = if (vault.maps.isEmpty()) {
+        val ensuredMaps = if (cleanedExistingMaps.isEmpty()) {
             seedMaps
         } else if (missingSeedMaps.isNotEmpty()) {
-            missingSeedMaps + vault.maps
+            missingSeedMaps + cleanedExistingMaps
         } else {
-            vault.maps
+            cleanedExistingMaps
         }
-        val ensuredActiveMapId = vault.activeMapId ?: ensuredMaps.firstOrNull()?.id
+        val ensuredActiveMapId = vault.activeMapId
+            ?.takeIf { id -> ensuredMaps.any { it.id == id } }
+            ?: ensuredMaps.firstOrNull()?.id
         return vault.copy(
             version = maxOf(vault.version, currentVersion),
             activeMapId = ensuredActiveMapId,

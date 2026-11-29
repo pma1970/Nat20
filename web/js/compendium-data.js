@@ -103,142 +103,187 @@ export const CLASS_OPTIONS = [
   { id: 'man-rally', name: 'Rally (Incoraggiare)', category: 'Manovre', prerequisite: 'Azione Bonus, Dado Superiorità', sourceClass: 'Guerriero', summary: 'Un alleato ottiene PF temporanei pari a Dado Superiorità + mod. CAR.' }
 ];
 
-export const KEY_FAERUN_ILLUSTRATED = 'forgotten_realms_faerun_illustrated';
-export const KEY_SWORD_COAST = 'forgotten_realms_sword_coast';
 export const KEY_FAERUN = 'forgotten_realms_faerun';
-
-export const FAERUN_HD_LANDMARKS = [
-  { name: 'Icewind Dale', subtitle: 'Estremo Nord', description: 'Tundra ghiacciata a nord della Spina del Mondo.', x: 0.351, y: 0.048, kind: 'REGION' },
-  { name: 'Luskan', subtitle: 'Città delle Vele', description: 'Porto del Nord alla foce del fiume Mirar.', x: 0.382, y: 0.135, kind: 'CITY' },
-  { name: 'Neverwinter', subtitle: 'Gioiello del Nord', description: 'Città portuale costiera ai piedi del Bosco di Neverwinter.', x: 0.398, y: 0.204, kind: 'METROPOLIS' },
-  { name: 'Silverymoon', subtitle: 'Marche d\'Argento', description: 'Splendida città della magia nel Nord.', x: 0.542, y: 0.145, kind: 'METROPOLIS' },
-  { name: 'Waterdeep', subtitle: 'Città degli Splendori', description: 'La grande metropoli della Costa della Spada.', x: 0.453, y: 0.372, kind: 'METROPOLIS' },
-  { name: 'The High Moor', subtitle: 'Brughiera Alta', description: 'Vasto altopiano nebbioso a sud-est di Waterdeep.', x: 0.565, y: 0.452, kind: 'REGION' },
-  { name: 'Baldur\'s Gate', subtitle: 'Porta di Baldur', description: 'Potente città portuale sul fiume Chionthar.', x: 0.515, y: 0.646, kind: 'METROPOLIS' },
-  { name: 'Elturel (Elturgard)', subtitle: 'Valle del Chionthar', description: 'Capitale di Elturgard a est di Baldur\'s Gate.', x: 0.592, y: 0.648, kind: 'CITY' },
-  { name: 'Candlekeep', subtitle: 'Fortezza-Biblioteca', description: 'La più grande biblioteca del Faerûn sulla costa.', x: 0.507, y: 0.720, kind: 'LANDMARK' },
-  { name: 'Moonshae Isles', subtitle: 'Arcipelago Occidentale', description: 'Isole selvagge nel Mare delle Spade.', x: 0.312, y: 0.580, kind: 'REGION' },
-  { name: 'Anauroch', subtitle: 'Grande Deserto', description: 'Sconfinato deserto a est dell\'Alta Foresta.', x: 0.755, y: 0.405, kind: 'REGION' },
-  { name: 'Cormyr', subtitle: 'Regno della Foresta', description: 'Potente regno a sud del deserto e delle Storm Horns.', x: 0.808, y: 0.640, kind: 'CITY' },
-  { name: 'The Dalelands', subtitle: 'Le Valli', description: 'Regione delle valli libere intorno a Cormanthor.', x: 0.885, y: 0.562, kind: 'REGION' },
-  { name: 'Sembia', subtitle: 'Nazione Mercantile', description: 'Ricca nazione sulla costa del Mare delle Stelle Cadute.', x: 0.922, y: 0.640, kind: 'CITY' },
-  { name: 'Amn', subtitle: 'Terre d\'Intrigo', description: 'Potenza commerciale a sud della Costa della Spada.', x: 0.600, y: 0.838, kind: 'CITY' }
-];
+export const KEY_SWORD_COAST = 'forgotten_realms_sword_coast';
+export const LEGACY_KEY_FAERUN_ILLUSTRATED = 'forgotten_realms_faerun_illustrated';
 
 export const BUILT_IN_ATLAS_SPECS = {
+  [KEY_FAERUN]: {
+    key: KEY_FAERUN,
+    aspectRatio: 1.42,
+    landMasses: [
+      { points: [[0.16,0.06],[0.34,0.05],[0.56,0.04],[0.78,0.06],[0.95,0.08],[0.96,0.30],[0.95,0.52],[0.96,0.76],[0.87,0.84],[0.76,0.87],[0.66,0.89],[0.58,0.85],[0.50,0.87],[0.44,0.80],[0.39,0.74],[0.32,0.73],[0.25,0.71],[0.22,0.65],[0.26,0.60],[0.24,0.54],[0.26,0.49],[0.22,0.43],[0.21,0.36],[0.20,0.29],[0.19,0.21],[0.16,0.14]], closed: true },
+      { points: [[0.21,0.76],[0.33,0.75],[0.37,0.83],[0.35,0.91],[0.26,0.95],[0.19,0.88],[0.18,0.81]], closed: true },
+      { points: [[0.045,0.38],[0.095,0.36],[0.11,0.415],[0.085,0.45],[0.045,0.43]], closed: true },
+      { points: [[0.14,0.49],[0.175,0.48],[0.185,0.53],[0.15,0.54]], closed: true },
+      { points: [[0.165,0.545],[0.198,0.535],[0.205,0.575],[0.17,0.585]], closed: true },
+      { points: [[0.19,0.715],[0.22,0.71],[0.225,0.74],[0.195,0.745]], closed: true },
+      { points: [[0.185,0.625],[0.212,0.62],[0.215,0.645],[0.19,0.65]], closed: true },
+      { points: [[0.585,0.505],[0.61,0.50],[0.615,0.525],[0.59,0.53]], closed: true }
+    ],
+    forests: [
+      { points: [[0.24,0.17],[0.32,0.16],[0.33,0.22],[0.25,0.23]], closed: true },
+      { points: [[0.30,0.30],[0.38,0.29],[0.39,0.39],[0.31,0.39]], closed: true },
+      { points: [[0.51,0.35],[0.59,0.34],[0.60,0.425],[0.52,0.43]], closed: true },
+      { points: [[0.25,0.60],[0.31,0.59],[0.32,0.64],[0.26,0.65]], closed: true },
+      { points: [[0.49,0.64],[0.60,0.63],[0.61,0.70],[0.50,0.70]], closed: true },
+      { points: [[0.68,0.46],[0.735,0.455],[0.74,0.515],[0.685,0.515]], closed: true },
+      { points: [[0.21,0.79],[0.33,0.78],[0.34,0.91],[0.22,0.91]], closed: true }
+    ],
+    deserts: [
+      { points: [[0.46,0.06],[0.64,0.06],[0.63,0.15],[0.47,0.15]], closed: true },
+      { points: [[0.41,0.18],[0.54,0.17],[0.55,0.35],[0.42,0.36]], closed: true },
+      { points: [[0.24,0.65],[0.33,0.64],[0.34,0.71],[0.25,0.71]], closed: true },
+      { points: [[0.80,0.61],[0.91,0.59],[0.92,0.74],[0.81,0.74]], closed: true },
+      { points: [[0.42,0.72],[0.57,0.71],[0.58,0.78],[0.44,0.78]], closed: true }
+    ],
+    mountains: [
+      [0.20,0.15],[0.25,0.15],[0.30,0.15],[0.36,0.16],
+      [0.39,0.25],[0.41,0.29],
+      [0.61,0.19],[0.65,0.21],[0.69,0.23],[0.64,0.26],
+      [0.39,0.45],[0.42,0.48],[0.45,0.43],
+      [0.28,0.56],[0.32,0.57],
+      [0.46,0.55],[0.50,0.57],
+      [0.76,0.40],[0.80,0.41],[0.83,0.45],[0.78,0.47],[0.86,0.39],
+      [0.74,0.60],[0.78,0.62],
+      [0.54,0.79],[0.59,0.78],[0.64,0.79],[0.69,0.80],
+      [0.26,0.88],[0.30,0.89]
+    ],
+    rivers: [
+      { points: [[0.47,0.48],[0.55,0.44],[0.65,0.44],[0.72,0.49],[0.71,0.57],[0.67,0.63],[0.59,0.61],[0.52,0.61],[0.46,0.58],[0.44,0.53]], closed: true },
+      { points: [[0.55,0.28],[0.63,0.27],[0.65,0.325],[0.57,0.335]], closed: true },
+      { points: [[0.35,0.68],[0.41,0.67],[0.42,0.71],[0.36,0.715]], closed: true },
+      { points: [[0.35,0.24],[0.31,0.32],[0.27,0.38],[0.24,0.42]], closed: false },
+      { points: [[0.39,0.50],[0.33,0.51],[0.27,0.52]], closed: false },
+      { points: [[0.58,0.33],[0.57,0.39],[0.56,0.44]], closed: false },
+      { points: [[0.75,0.69],[0.72,0.64],[0.69,0.60]], closed: false }
+    ],
+    roads: [
+      { points: [[0.21,0.23],[0.22,0.30],[0.24,0.41],[0.26,0.52],[0.27,0.60],[0.27,0.68]], closed: false },
+      { points: [[0.24,0.41],[0.32,0.31],[0.35,0.23],[0.48,0.20],[0.66,0.24]], closed: false },
+      { points: [[0.46,0.45],[0.53,0.44],[0.64,0.39],[0.72,0.38],[0.80,0.43],[0.90,0.42]], closed: false },
+      { points: [[0.27,0.52],[0.37,0.49],[0.46,0.45],[0.48,0.56],[0.52,0.63],[0.58,0.74],[0.61,0.82]], closed: false }
+    ],
+    landmarks: [
+      { name: 'Waterdeep', subtitle: 'Città degli Splendori', description: 'Cuore mercantile, politico e arcano della Costa della Spada, governato dai Lord Mascherati.', x: 0.238, y: 0.415, kind: 'METROPOLIS' },
+      { name: 'Neverwinter', subtitle: 'Gioiello del Nord', description: 'Città portuale costiera risorta dopo l\'eruzione del Monte Hotenow.', x: 0.220, y: 0.305, kind: 'METROPOLIS' },
+      { name: 'Silverymoon', subtitle: 'Gemma del Nord', description: 'Capitale culturale e magica delle Marche d\'Argento lungo il fiume Rauvin.', x: 0.345, y: 0.230, kind: 'METROPOLIS' },
+      { name: 'Baldur\'s Gate', subtitle: 'Porta di Baldur', description: 'Grande città-stato portuale sul Chionthar, patria del Pugno Fiammante e di intrighi mercantili.', x: 0.268, y: 0.520, kind: 'METROPOLIS' },
+      { name: 'Athkatla (Amn)', subtitle: 'Città delle Monete', description: 'Capitale dell\'Amn, potenza commerciale controllata dai Maghi Incappucciati.', x: 0.272, y: 0.595, kind: 'METROPOLIS' },
+      { name: 'Calimport', subtitle: 'Calimshan', description: 'Antica metropoli desertica di pascià, geni, gilde e spezie sul Mare Splendente.', x: 0.278, y: 0.688, kind: 'METROPOLIS' },
+      { name: 'Suzail (Cormyr)', subtitle: 'Regno della Foresta', description: 'Capitale del Cormyr, monarchia feudale dei Draghi Purpurei e dei Maghi da Guerra.', x: 0.468, y: 0.452, kind: 'METROPOLIS' },
+      { name: 'Luskan', subtitle: 'Città delle Vele', description: 'Porto settentrionale dominato dai Capitani Supremi e dalla Torre Ospite della Confraternita Arcana.', x: 0.205, y: 0.232, kind: 'CITY' },
+      { name: 'Mirabar', subtitle: 'Città Mineraria', description: 'Ricca roccaforte di nani e umani ai piedi della Spina del Mondo.', x: 0.262, y: 0.215, kind: 'CITY' },
+      { name: 'Elturel', subtitle: 'Elturgard', description: 'Città santa degli Hellriders lungo il fiume Chionthar.', x: 0.322, y: 0.515, kind: 'CITY' },
+      { name: 'Zhentil Keep', subtitle: 'Mare della Luna', description: 'Storica roccaforte della Rete Nera (Zhentarim) sulla riva occidentale del Mare della Luna.', x: 0.562, y: 0.305, kind: 'CITY' },
+      { name: 'Phlan', subtitle: 'Mare della Luna', description: 'Città di frontiera più volte distrutta e ricostruita sulla sponda nord del Mare della Luna.', x: 0.618, y: 0.285, kind: 'CITY' },
+      { name: 'Selgaunt (Sembia)', subtitle: 'Nazione Mercantile', description: 'Ricca città portuale della Sembia sulla costa nord del Mare delle Stelle Cadute.', x: 0.545, y: 0.448, kind: 'CITY' },
+      { name: 'Westgate', subtitle: 'Costa del Drago', description: 'Città libera di mercanti, pirati e gilde segrete affacciata sulla Baia del Drago.', x: 0.482, y: 0.558, kind: 'CITY' },
+      { name: 'Hlondeth (Vilhon)', subtitle: 'Golfo di Vilhon', description: 'Antica città-stato governata da una casata yuan-ti nel Golfo di Vilhon.', x: 0.525, y: 0.625, kind: 'CITY' },
+      { name: 'Port Nyanzaru', subtitle: 'Penisola di Chult', description: 'Vivace porto dei Principi Mercanti all\'ingresso delle giungle primordiali di Chult.', x: 0.268, y: 0.788, kind: 'CITY' },
+      { name: 'Eltabbar (Thay)', subtitle: 'Maghi Rossi', description: 'Capitale della magocrazia del Thay, dominata dagli Zulkir e dalle loro enclave.', x: 0.795, y: 0.448, kind: 'CITY' },
+      { name: 'Skuld (Mulhorand)', subtitle: 'Antico Impero', description: 'Città delle piramidi, dei templi e dei discendenti delle antiche divinità.', x: 0.745, y: 0.665, kind: 'CITY' },
+      { name: 'Halarahh (Halruaa)', subtitle: 'Regno delle Aeronavi', description: 'Capitale arcana protetta da montagne e celebre per le sue navi volanti.', x: 0.608, y: 0.832, kind: 'CITY' },
+      { name: 'Heliogabalus (Damara)', subtitle: 'Terre Fredde', description: 'Capitale del regno settentrionale di Damara tra le Montagne Galena e Impiltur.', x: 0.678, y: 0.245, kind: 'CITY' },
+      { name: 'Telflamm (Thesk)', subtitle: 'Porta d\'Oriente', description: 'Porto nevralgico della Via Dorata verso il Kara-Tur, segnato dai Maestri delle Ombre.', x: 0.715, y: 0.392, kind: 'CITY' },
+      { name: 'Candlekeep', subtitle: 'Fortezza-Biblioteca', description: 'La più grande biblioteca del Faerûn, arroccata su una scogliera sul Mare delle Spade.', x: 0.258, y: 0.562, kind: 'LANDMARK' },
+      { name: 'Evermeet', subtitle: 'Isola degli Elfi', description: 'L\'isola leggendaria a occidente, rifugio sacro del popolo elfico nel Mare Senza Tracce.', x: 0.078, y: 0.405, kind: 'LANDMARK' },
+      { name: 'Lantan', subtitle: 'Isola degli Artefici', description: 'Patria degli gnomi inventori, polvere da sparo e meraviglie meccaniche di Gond.', x: 0.207, y: 0.728, kind: 'LANDMARK' },
+      { name: 'Shadowdale', subtitle: 'Le Valli (Dalelands)', description: 'Celebre valle rurale dimora dell\'arcimago Elminster, ai margini di Cormanthor.', x: 0.548, y: 0.388, kind: 'LANDMARK' },
+      { name: 'Citadel Adbar', subtitle: 'Fortezza Nanica', description: 'Inespugnabile cittadella sotterranea dei nani dello scudo nel Profondo Nord.', x: 0.398, y: 0.192, kind: 'LANDMARK' },
+      { name: 'Myth Drannor', subtitle: 'Rovine Elfiche', description: 'Antica città elfica di magia perduta nascosta nel cuore del bosco di Cormanthor.', x: 0.568, y: 0.372, kind: 'LANDMARK' },
+      { name: 'Darromar (Tethyr)', subtitle: 'Regno del Tethyr', description: 'Capitale del regno del Tethyr tra Amn e Calimshan.', x: 0.285, y: 0.635, kind: 'TOWN' },
+      { name: 'Lyrabar (Impiltur)', subtitle: 'Costa Nord-Est', description: 'Città costiera del regno di Impiltur sul Mare delle Stelle Cadute.', x: 0.665, y: 0.355, kind: 'TOWN' },
+      { name: 'Cimbar (Chessenta)', subtitle: 'Terre degli Eroi', description: 'Città-stato di filosofi, gladiatori e dragoni sul Mare di Alamber.', x: 0.662, y: 0.652, kind: 'TOWN' },
+      { name: 'Icewind Dale', subtitle: 'Estremo Nord', description: 'Tundra ghiacciata oltre la Spina del Mondo, dimora delle Dieci Città e delle tribù Reghed.', x: 0.228, y: 0.115, kind: 'REGION' },
+      { name: 'Grande Ghiacciaio', subtitle: 'Reghed & Vaasa', description: 'Immensa distesa di ghiacci perenni che separa il Nord dalle Terre Fredde.', x: 0.545, y: 0.105, kind: 'REGION' },
+      { name: 'Deserto di Anauroch', subtitle: 'Grande Deserto', description: 'Sconfinato deserto che cela le rovine dell\'antico impero volante di Netheril.', x: 0.478, y: 0.265, kind: 'REGION' },
+      { name: 'Mare della Luna', subtitle: 'Moonsea', description: 'Regione aspra e pericolosa: Zhentil Keep, Phlan, Hillsfar e Mulmaster.', x: 0.600, y: 0.305, kind: 'REGION' },
+      { name: 'Isole Moonshae', subtitle: 'Arcipelago Occidentale', description: 'Isole selvagge di clan Ffolk, druidi e antiche forze fatate.', x: 0.168, y: 0.535, kind: 'REGION' },
+      { name: 'Aglarond', subtitle: 'Bosco di Yuirwood', description: 'Regno di mezzelfi e maghi che da secoli resiste agli assalti dei Maghi Rossi di Thay.', x: 0.712, y: 0.485, kind: 'REGION' },
+      { name: 'Rashemen', subtitle: 'Terra dei Berserker', description: 'Nazione fiera protetta dalle Streghe Wychlaran e dagli spiriti della natura.', x: 0.818, y: 0.320, kind: 'REGION' },
+      { name: 'Pianure dello Shaar', subtitle: 'Savana Meridionale', description: 'Vaste praterie percorse da tribù nomadi, leoni e carovane verso Halruaa.', x: 0.495, y: 0.745, kind: 'REGION' },
+      { name: 'Mare Senza Tracce', subtitle: 'Trackless Sea', description: 'Grande oceano occidentale che separa il Faerûn da Evermeet e Maztica.', x: 0.095, y: 0.245, kind: 'SEA' },
+      { name: 'Mare delle Stelle Cadute', subtitle: 'Sea of Fallen Stars', description: 'Immense acque interne al centro del Faerûn, crocevia di tutte le rotte commerciali.', x: 0.595, y: 0.542, kind: 'SEA' }
+    ]
+  },
   [KEY_SWORD_COAST]: {
     key: KEY_SWORD_COAST,
     aspectRatio: 0.78,
     landMasses: [
-      { points: [[0.22,0.00],[1.00,0.00],[1.00,1.00],[0.48,1.00],[0.46,0.94],[0.52,0.89],[0.56,0.85],[0.50,0.80],[0.47,0.74],[0.52,0.70],[0.46,0.65],[0.44,0.60],[0.47,0.55],[0.44,0.50],[0.40,0.44],[0.36,0.38],[0.33,0.32],[0.31,0.26],[0.28,0.20],[0.24,0.14],[0.18,0.08]], closed: true },
-      { points: [[0.11,0.68],[0.18,0.66],[0.21,0.73],[0.16,0.79],[0.10,0.75]], closed: true },
+      { points: [[0.21,0.00],[1.00,0.00],[1.00,1.00],[0.47,1.00],[0.46,0.94],[0.52,0.89],[0.55,0.85],[0.49,0.80],[0.47,0.74],[0.52,0.70],[0.46,0.65],[0.44,0.60],[0.47,0.55],[0.44,0.50],[0.40,0.44],[0.36,0.38],[0.33,0.32],[0.31,0.26],[0.28,0.20],[0.24,0.14],[0.18,0.08]], closed: true },
+      { points: [[0.10,0.68],[0.18,0.66],[0.21,0.73],[0.16,0.79],[0.09,0.75]], closed: true },
       { points: [[0.19,0.79],[0.25,0.77],[0.27,0.83],[0.21,0.86],[0.17,0.83]], closed: true },
-      { points: [[0.14,0.26],[0.19,0.25],[0.20,0.30],[0.15,0.31]], closed: true }
+      { points: [[0.13,0.25],[0.19,0.24],[0.20,0.295],[0.14,0.305]], closed: true },
+      { points: [[0.24,0.52],[0.28,0.515],[0.285,0.55],[0.245,0.555]], closed: true }
     ],
     forests: [
+      { points: [[0.49,0.13],[0.60,0.13],[0.61,0.19],[0.50,0.19]], closed: true },
       { points: [[0.39,0.23],[0.52,0.22],[0.54,0.30],[0.43,0.31]], closed: true },
       { points: [[0.45,0.39],[0.54,0.38],[0.55,0.44],[0.47,0.45]], closed: true },
-      { points: [[0.67,0.29],[0.88,0.27],[0.92,0.45],[0.75,0.49],[0.65,0.40]], closed: true },
-      { points: [[0.57,0.75],[0.69,0.76],[0.67,0.83],[0.55,0.81]], closed: true }
+      { points: [[0.67,0.29],[0.88,0.27],[0.93,0.45],[0.75,0.49],[0.65,0.40]], closed: true },
+      { points: [[0.55,0.62],[0.63,0.61],[0.64,0.67],[0.56,0.68]], closed: true },
+      { points: [[0.56,0.75],[0.69,0.76],[0.67,0.83],[0.54,0.81]], closed: true }
     ],
     deserts: [
-      { points: [[0.56,0.55],[0.73,0.54],[0.75,0.64],[0.59,0.65]], closed: true }
+      { points: [[0.36,0.35],[0.42,0.35],[0.43,0.42],[0.38,0.42]], closed: true },
+      { points: [[0.60,0.22],[0.70,0.22],[0.71,0.28],[0.61,0.28]], closed: true },
+      { points: [[0.56,0.55],[0.74,0.54],[0.76,0.64],[0.59,0.65]], closed: true }
     ],
     mountains: [
-      [0.27,0.10],[0.34,0.11],[0.41,0.10],[0.49,0.11],[0.57,0.10],[0.66,0.11],[0.75,0.12],
+      [0.25,0.10],[0.32,0.11],[0.39,0.10],[0.47,0.11],[0.55,0.10],[0.64,0.11],[0.73,0.12],[0.82,0.11],
+      [0.73,0.19],[0.80,0.20],[0.87,0.22],[0.92,0.18],
       [0.40,0.34],[0.44,0.36],[0.48,0.35],
-      [0.73,0.19],[0.80,0.20],[0.87,0.22],
       [0.84,0.52],[0.88,0.57],[0.85,0.63],[0.82,0.71],[0.86,0.76],
-      [0.61,0.89],[0.68,0.90],[0.74,0.89]
+      [0.60,0.88],[0.67,0.89],[0.74,0.88]
     ],
     rivers: [
-      { points: [[0.68,0.24],[0.62,0.33],[0.58,0.42],[0.54,0.49],[0.46,0.52]], closed: false },
+      { points: [[0.46,0.16],[0.38,0.18],[0.30,0.19]], closed: false },
+      { points: [[0.49,0.26],[0.42,0.28],[0.35,0.29]], closed: false },
+      { points: [[0.75,0.22],[0.68,0.25],[0.62,0.33],[0.58,0.42],[0.54,0.49],[0.46,0.52]], closed: false },
       { points: [[0.82,0.47],[0.72,0.51],[0.61,0.54],[0.50,0.58]], closed: false },
       { points: [[0.84,0.72],[0.72,0.72],[0.62,0.73],[0.51,0.74]], closed: false }
     ],
     roads: [
-      { points: [[0.30,0.18],[0.35,0.28],[0.41,0.38],[0.47,0.50],[0.50,0.57],[0.55,0.66],[0.52,0.74],[0.56,0.82],[0.56,0.93]], closed: false },
-      { points: [[0.46,0.17],[0.52,0.25],[0.58,0.33],[0.56,0.42],[0.48,0.50]], closed: false },
-      { points: [[0.58,0.33],[0.68,0.26],[0.76,0.22]], closed: false }
+      { points: [[0.30,0.18],[0.35,0.28],[0.41,0.38],[0.47,0.50],[0.50,0.57],[0.55,0.66],[0.52,0.74],[0.56,0.82],[0.57,0.87],[0.56,0.93]], closed: false },
+      { points: [[0.46,0.17],[0.51,0.24],[0.57,0.33],[0.56,0.42],[0.48,0.50]], closed: false },
+      { points: [[0.57,0.33],[0.635,0.305],[0.72,0.25],[0.77,0.22],[0.88,0.20]], closed: false },
+      { points: [[0.435,0.315],[0.50,0.32],[0.57,0.33]], closed: false },
+      { points: [[0.515,0.74],[0.655,0.725],[0.75,0.715]], closed: false }
     ],
     landmarks: [
-      { name: 'Icewind Dale / Ten-Towns', subtitle: 'Estremo Nord', description: 'Tundra ghiacciata oltre la Spina del Mondo, dimora delle Dieci Città.', x: 0.29, y: 0.055, kind: 'REGION' },
+      { name: 'Neverwinter', subtitle: 'Gioiello del Nord', description: 'Città portuale dal clima mite grazie al fiume scaldato da fuochi elementali.', x: 0.355, y: 0.285, kind: 'METROPOLIS' },
+      { name: 'Silverymoon', subtitle: 'Gemma del Nord', description: 'Città leggendaria di magia, cultura e armonia nelle Marche d\'Argento.', x: 0.77, y: 0.22, kind: 'METROPOLIS' },
+      { name: 'Waterdeep', subtitle: 'Città degli Splendori', description: 'La metropoli più grande e cosmopolita della Costa della Spada, governata dai Lord Mascherati.', x: 0.475, y: 0.505, kind: 'METROPOLIS' },
+      { name: 'Baldur\'s Gate', subtitle: 'Porta di Baldur', description: 'Potente città portuale di mercanti, intrighi, Pugno Fiammante e Gilda dei Ladri sul fiume Chionthar.', x: 0.515, y: 0.74, kind: 'METROPOLIS' },
+      { name: 'Athkatla (Amn)', subtitle: 'Città delle Monete', description: 'Ricchissima capitale dell\'Amn, dove la magia arcana non autorizzata è controllata dai Maghi Incappucciati.', x: 0.565, y: 0.935, kind: 'METROPOLIS' },
       { name: 'Luskan', subtitle: 'Città delle Vele', description: 'Porto settentrionale dominato dai Capitani Supremi e dalla Confraternita Arcana.', x: 0.30, y: 0.185, kind: 'CITY' },
       { name: 'Mirabar', subtitle: 'Città Mineraria', description: 'Ricca roccaforte di nani e umani alle pendici della Spina del Mondo.', x: 0.46, y: 0.165, kind: 'CITY' },
-      { name: 'Silverymoon', subtitle: 'Gemma del Nord', description: 'Città leggendaria di magia, cultura e armonia nelle Marche d\'Argento.', x: 0.77, y: 0.22, kind: 'METROPOLIS' },
-      { name: 'Neverwinter', subtitle: 'Gioiello del Nord', description: 'Città portuale dal clima mite grazie al fiume scaldato da fuochi elementali.', x: 0.355, y: 0.285, kind: 'METROPOLIS' },
-      { name: 'Phandalin', subtitle: 'Villaggio di Frontiera', description: 'Piccolo insediamento minerario vicino alle Montagne della Spada e alla Grotta dell\'Onda Tonante.', x: 0.435, y: 0.315, kind: 'TOWN' },
-      { name: 'Triboar', subtitle: 'Crocevia Mercantile', description: 'Snodo carovaniero strategico lungo la Lunga Strada verso il Nord.', x: 0.57, y: 0.33, kind: 'TOWN' },
+      { name: 'Sundabar', subtitle: 'Fortezza del Nord', description: 'Città fortificata di guerrieri e fabbri nanici ai confini orientali delle Marche d\'Argento.', x: 0.88, y: 0.20, kind: 'CITY' },
+      { name: 'Everlund', subtitle: 'Città dei Ponti', description: 'Fiorente città mercantile sul fiume Rauvin, alleata di Silverymoon.', x: 0.72, y: 0.255, kind: 'CITY' },
       { name: 'Yartar', subtitle: 'Città Fortificata', description: 'Fiorente città fluviale alla confluenza dei fiumi Dessarin e Surbrin.', x: 0.635, y: 0.305, kind: 'CITY' },
-      { name: 'Leilon', subtitle: 'Avamposto Costiero', description: 'Cittadina ricostruita lungo la Strada Alta a sud delle Paludi dei Morti.', x: 0.405, y: 0.375, kind: 'TOWN' },
-      { name: 'Waterdeep', subtitle: 'Città degli Splendori', description: 'La metropoli più grande e cosmopolita della Costa della Spada, governata dai Lord Mascherati.', x: 0.475, y: 0.505, kind: 'METROPOLIS' },
-      { name: 'Daggerford', subtitle: 'Ducato Fluviale', description: 'Cittadina murata sul fiume Delimbiyr, snodo della Via Commerciale a sud di Waterdeep.', x: 0.505, y: 0.575, kind: 'TOWN' },
-      { name: 'Loudwater', subtitle: 'Città delle Cascate', description: 'Insediamento pittoresco ai margini dell\'Alta Foresta lungo il fiume Delimbiyr.', x: 0.73, y: 0.505, kind: 'TOWN' },
-      { name: 'High Moor', subtitle: 'Brughiera Alta', description: 'Vasto altopiano nebbioso pieno di rovine antiche, troll e dungeon dimenticati.', x: 0.65, y: 0.595, kind: 'REGION' },
-      { name: 'Baldur\'s Gate', subtitle: 'Porta di Baldur', description: 'Potente città portuale di mercanti, intrighi, Pugno Fiammante e Gilda dei Ladri sul fiume Chionthar.', x: 0.515, y: 0.74, kind: 'METROPOLIS' },
+      { name: 'Loudwater', subtitle: 'Città delle Cascate', description: 'Insediamento pittoresco ai margini dell\'Alta Foresta lungo il fiume Delimbiyr.', x: 0.73, y: 0.505, kind: 'CITY' },
       { name: 'Elturel', subtitle: 'Città del Compagno', description: 'Capitale di Elturgard lungo il fiume Chionthar, celebre per gli Hellriders.', x: 0.655, y: 0.725, kind: 'CITY' },
+      { name: 'Scornubel', subtitle: 'Città delle Carovane', description: 'Caotico crocevia commerciale sul Chionthar, attivo giorno e notte.', x: 0.755, y: 0.71, kind: 'CITY' },
+      { name: 'Mithral Hall', subtitle: 'Regno Nanico', description: 'Leggendaria cittadella sotterranea del Clan Battlehammer ricca di mithral.', x: 0.64, y: 0.165, kind: 'LANDMARK' },
+      { name: 'Citadel Adbar', subtitle: 'Fortezza del Nord', description: 'Inespugnabile fortezza nanica scavata sotto le vette innevate del Nord.', x: 0.84, y: 0.135, kind: 'LANDMARK' },
+      { name: 'Dragonspear Castle', subtitle: 'Rovine Maledette', description: 'Antica fortezza in rovina ai margini della Brughiera Alta, legata a portali infernali.', x: 0.545, y: 0.635, kind: 'LANDMARK' },
       { name: 'Candlekeep', subtitle: 'Fortezza-Biblioteca', description: 'La più grande biblioteca del Faerûn, arroccata su una scogliera sul Mare delle Spade.', x: 0.485, y: 0.81, kind: 'LANDMARK' },
+      { name: 'Bryn Shander', subtitle: 'Dieci Città (Ten-Towns)', description: 'La più grande e fortificata delle Dieci Città nella tundra di Icewind Dale.', x: 0.32, y: 0.075, kind: 'TOWN' },
+      { name: 'Longsaddle', subtitle: 'Villaggio degli Harpell', description: 'Cittadina rurale lungo la Lunga Strada celebre per l\'eccentrica famiglia di maghi Harpell.', x: 0.515, y: 0.24, kind: 'TOWN' },
+      { name: 'Phandalin', subtitle: 'Villaggio di Frontiera', description: 'Piccolo insediamento minerario vicino alle Montagne della Spada e alla Grotta dell\'Onda Tonante.', x: 0.435, y: 0.315, kind: 'TOWN' },
+      { name: 'Conyberry', subtitle: 'Rovine sulla Pista', description: 'Villaggio abbandonato lungo la Pista di Triboar vicino al covo della banshee Agatha.', x: 0.50, y: 0.32, kind: 'TOWN' },
+      { name: 'Triboar', subtitle: 'Crocevia Mercantile', description: 'Snodo carovaniero strategico lungo la Lunga Strada verso il Nord.', x: 0.57, y: 0.33, kind: 'TOWN' },
+      { name: 'Leilon', subtitle: 'Avamposto Costiero', description: 'Cittadina ricostruita lungo la Strada Alta a sud delle Paludi dei Morti.', x: 0.405, y: 0.375, kind: 'TOWN' },
+      { name: 'Red Larch', subtitle: 'Valle del Dessarin', description: 'Cittadina di cavatori e mercanti lungo la Lunga Strada, porta alle Colline Sumber.', x: 0.555, y: 0.42, kind: 'TOWN' },
+      { name: 'Daggerford', subtitle: 'Ducato Fluviale', description: 'Cittadina murata sul fiume Delimbiyr, snodo della Via Commerciale a sud di Waterdeep.', x: 0.505, y: 0.575, kind: 'TOWN' },
+      { name: 'Secomber', subtitle: 'Colline del Delimbiyr', description: 'Tranquilla cittadina costruita su tre colline lungo il fiume Delimbiyr.', x: 0.615, y: 0.54, kind: 'TOWN' },
       { name: 'Beregost', subtitle: 'Città dei Maghi e Fabbri', description: 'Cittadina commerciale lungo la Via della Costa a est di Candlekeep.', x: 0.56, y: 0.815, kind: 'TOWN' },
-      { name: 'Athkatla (Amn)', subtitle: 'Città delle Monete', description: 'Ricchissima capitale dell\'Amn, dove la magia arcana non autorizzata è controllata dai Maghi Incappucciati.', x: 0.565, y: 0.935, kind: 'METROPOLIS' },
-      { name: 'Mare delle Spade', subtitle: 'Sea of Swords', description: 'L\'oceano occidentale solcato da mercanti, pirati di Luskan e navi dirette alle Isole Moonshae.', x: 0.17, y: 0.45, kind: 'SEA' },
-      { name: 'Isole Moonshae', subtitle: 'Arcipelago Occidentale', description: 'Isole selvagge di clan Ffolk, druidi e antiche forze fatate.', x: 0.16, y: 0.73, kind: 'REGION' }
-    ]
-  },
-  [KEY_FAERUN]: {
-    key: KEY_FAERUN,
-    aspectRatio: 1.38,
-    landMasses: [
-      { points: [[0.18,0.08],[0.94,0.08],[0.96,0.76],[0.82,0.84],[0.69,0.86],[0.60,0.80],[0.51,0.83],[0.44,0.76],[0.35,0.72],[0.28,0.72],[0.24,0.64],[0.27,0.56],[0.24,0.47],[0.22,0.36],[0.20,0.22]], closed: true },
-      { points: [[0.22,0.77],[0.34,0.76],[0.38,0.89],[0.28,0.94],[0.20,0.87]], closed: true },
-      { points: [[0.05,0.39],[0.10,0.37],[0.11,0.43],[0.06,0.44]], closed: true },
-      { points: [[0.15,0.51],[0.19,0.50],[0.20,0.56],[0.16,0.57]], closed: true }
-    ],
-    forests: [
-      { points: [[0.32,0.31],[0.39,0.30],[0.40,0.39],[0.33,0.39]], closed: true },
-      { points: [[0.52,0.36],[0.60,0.35],[0.61,0.43],[0.53,0.43]], closed: true },
-      { points: [[0.23,0.80],[0.34,0.79],[0.35,0.90],[0.24,0.90]], closed: true }
-    ],
-    deserts: [
-      { points: [[0.42,0.18],[0.55,0.17],[0.56,0.35],[0.43,0.36]], closed: true },
-      { points: [[0.26,0.64],[0.35,0.63],[0.36,0.70],[0.27,0.70]], closed: true },
-      { points: [[0.79,0.60],[0.89,0.58],[0.90,0.72],[0.80,0.72]], closed: true }
-    ],
-    mountains: [
-      [0.22,0.17],[0.28,0.17],[0.34,0.17],
-      [0.61,0.23],[0.66,0.24],[0.71,0.26],
-      [0.41,0.50],[0.45,0.52],
-      [0.76,0.42],[0.81,0.43],[0.79,0.48],
-      [0.57,0.78],[0.63,0.79]
-    ],
-    rivers: [
-      { points: [[0.50,0.47],[0.59,0.44],[0.68,0.46],[0.72,0.54],[0.67,0.62],[0.57,0.61],[0.49,0.56]], closed: true },
-      { points: [[0.56,0.29],[0.64,0.28],[0.65,0.33],[0.57,0.34]], closed: true }
-    ],
-    roads: [
-      { points: [[0.24,0.29],[0.25,0.42],[0.28,0.54],[0.29,0.66]], closed: false },
-      { points: [[0.47,0.44],[0.57,0.42],[0.69,0.41],[0.82,0.39]], closed: false }
-    ],
-    landmarks: [
-      { name: 'Icewind Dale', subtitle: 'Estremo Nord', description: 'Terra di ghiacci perenni, barbari delle tribù e delle Dieci Città.', x: 0.24, y: 0.13, kind: 'REGION' },
-      { name: 'Marche d\'Argento', subtitle: 'Silverymoon', description: 'Lega di città libere del Nord guidate dalla splendida Silverymoon.', x: 0.35, y: 0.24, kind: 'CITY' },
-      { name: 'Neverwinter', subtitle: 'Costa della Spada', description: 'Città portuale del Nord, rinata dopo l\'eruzione del Monte Hotenow.', x: 0.235, y: 0.31, kind: 'CITY' },
-      { name: 'Waterdeep', subtitle: 'Città degli Splendori', description: 'Cuore mercantile e politico della Costa della Spada.', x: 0.255, y: 0.425, kind: 'METROPOLIS' },
-      { name: 'Baldur\'s Gate', subtitle: 'Costa della Spada', description: 'Grande città-stato fluviale di mercanti, gilde e intrighi.', x: 0.28, y: 0.53, kind: 'METROPOLIS' },
-      { name: 'Deserto di Anauroch', subtitle: 'Grande Deserto', description: 'Sconfinato deserto che nasconde le rovine dell\'antico impero volante di Netheril.', x: 0.49, y: 0.26, kind: 'REGION' },
-      { name: 'Mare della Luna', subtitle: 'Moonsea', description: 'Regione aspra e pericolosa: Zhentil Keep, Hillsfar, Phlan e Mulmaster.', x: 0.61, y: 0.31, kind: 'REGION' },
-      { name: 'Cormyr (Suzail)', subtitle: 'Regno della Foresta', description: 'Potente monarchia feudale dei Draghi Purpurei e dei Maghi da Guerra.', x: 0.47, y: 0.45, kind: 'CITY' },
-      { name: 'Valli (Dalelands)', subtitle: 'Cuore Verde', description: 'Confederazione di valli libere intorno alla foresta elfica di Cormanthor (Shadowdale).', x: 0.56, y: 0.395, kind: 'REGION' },
-      { name: 'Sembia', subtitle: 'Nazione Mercantile', description: 'Ricca lega commerciale sulla costa settentrionale del Mare delle Stelle Cadute.', x: 0.54, y: 0.47, kind: 'CITY' },
-      { name: 'Mare delle Stelle Cadute', subtitle: 'Sea of Fallen Stars', description: 'Immense acque interne al centro del Faerûn, crocevia di tutte le rotte commerciali.', x: 0.60, y: 0.53, kind: 'SEA' },
-      { name: 'Amn (Athkatla)', subtitle: 'Terre d\'Intrigo', description: 'Potenza commerciale a sud della Costa della Spada.', x: 0.295, y: 0.595, kind: 'CITY' },
-      { name: 'Calimshan (Calimport)', subtitle: 'Terre del Deserto', description: 'Antico impero desertico di pascià, geni e spezie sul Mare Splendente.', x: 0.305, y: 0.68, kind: 'CITY' },
-      { name: 'Chult (Port Nyanzaru)', subtitle: 'Penisola della Giungla', description: 'Giungla primordiale piena di dinosauri, non morti, antichi templi e tesori.', x: 0.285, y: 0.835, kind: 'REGION' },
-      { name: 'Thay', subtitle: 'Magocrazia dei Maghi Rossi', description: 'Altopiano governato dai temuti Maghi Rossi e dagli Zulkir necromanti.', x: 0.785, y: 0.45, kind: 'REGION' },
-      { name: 'Rashemen', subtitle: 'Terra dei Berserker', description: 'Nazione fiera protetta dalle Streghe Wychlaran e dagli spiriti della natura.', x: 0.80, y: 0.33, kind: 'REGION' },
-      { name: 'Mulhorand', subtitle: 'Antico Impero', description: 'Impero antico di piramidi, fiumi fertili e discendenti di divinità incarnate.', x: 0.75, y: 0.66, kind: 'REGION' },
-      { name: 'Halruaa', subtitle: 'Regno delle Aeronavi', description: 'Regno meridionale di arcimaghi celebri per le loro navi volanti.', x: 0.61, y: 0.81, kind: 'CITY' },
-      { name: 'Evermeet', subtitle: 'Isola degli Elfi', description: 'L\'isola leggendaria a occidente, rifugio sacro del popolo elfico.', x: 0.08, y: 0.41, kind: 'LANDMARK' },
-      { name: 'Mare Senza Tracce', subtitle: 'Trackless Sea', description: 'Grande oceano a ovest della Costa della Spada.', x: 0.10, y: 0.24, kind: 'SEA' }
+      { name: 'Nashkel', subtitle: 'Miniere del Sud', description: 'Villaggio minerario ai piedi dei Picchi delle Nubi, famoso per le sue miniere di ferro.', x: 0.57, y: 0.875, kind: 'TOWN' },
+      { name: 'Icewind Dale', subtitle: 'Estremo Nord', description: 'Tundra ghiacciata oltre la Spina del Mondo, dimora delle Dieci Città.', x: 0.26, y: 0.045, kind: 'REGION' },
+      { name: 'High Moor', subtitle: 'Brughiera Alta', description: 'Vasto altopiano nebbioso pieno di rovine antiche, troll e dungeon dimenticati.', x: 0.655, y: 0.595, kind: 'REGION' },
+      { name: 'Isole Moonshae', subtitle: 'Arcipelago Occidentale', description: 'Isole selvagge di clan Ffolk, druidi e antiche forze fatate.', x: 0.155, y: 0.73, kind: 'REGION' },
+      { name: 'Mare delle Spade', subtitle: 'Sea of Swords', description: 'L\'oceano occidentale solcato da mercanti, pirati di Luskan e navi dirette alle Isole Moonshae.', x: 0.165, y: 0.45, kind: 'SEA' }
     ]
   }
 };
@@ -246,27 +291,26 @@ export const BUILT_IN_ATLAS_SPECS = {
 export function defaultMaps() {
   return [
     {
-      id: 'map-fr-faerun-hd',
-      name: 'Faerûn HD (Illustrata)',
-      regionSubtitle: 'Forgotten Realms • Mappa Illustrata del Continente',
-      builtInKey: KEY_FAERUN_ILLUSTRATED,
-      assetPath: 'assets/maps/faerun_5e.jpg',
+      id: 'map-fr-faerun',
+      name: 'Faerûn (Atlante Dettagliato)',
+      regionSubtitle: 'Forgotten Realms • Atlante Continentale (40 luoghi, zoom 12×)',
+      builtInKey: KEY_FAERUN,
       localImagePath: null,
       pins: [
         {
-          id: 'pin-party-faerun-hd',
+          id: 'pin-party-faerun',
           title: 'Gruppo (Waterdeep)',
-          note: 'Posizione attuale del gruppo sulla mappa illustrata di Faerûn.',
-          normX: 0.453,
-          normY: 0.372,
+          note: 'Posizione attuale del gruppo sul continente del Faerûn. Doppio clic ovunque per spostare qui il gruppo o aggiungere un pin.',
+          normX: 0.238,
+          normY: 0.415,
           isPartyLocation: true
         }
       ]
     },
     {
       id: 'map-fr-sword-coast',
-      name: 'Costa della Spada',
-      regionSubtitle: 'Forgotten Realms • Atlante Interattivo',
+      name: 'Costa della Spada (Dettagliata)',
+      regionSubtitle: 'Forgotten Realms • Costa della Spada & Il Nord (32 luoghi, zoom 12×)',
       builtInKey: KEY_SWORD_COAST,
       localImagePath: null,
       pins: [
@@ -274,25 +318,8 @@ export function defaultMaps() {
           id: 'pin-party-sc',
           title: 'Gruppo (Waterdeep)',
           note: 'Doppio clic in qualsiasi punto della mappa per spostare qui il gruppo o aggiungere un segnaposto.',
-          normX: 0.485,
+          normX: 0.475,
           normY: 0.505,
-          isPartyLocation: true
-        }
-      ]
-    },
-    {
-      id: 'map-fr-faerun',
-      name: 'Faerûn (Atlante)',
-      regionSubtitle: 'Mappa Continentale • Regioni Principali',
-      builtInKey: KEY_FAERUN,
-      localImagePath: null,
-      pins: [
-        {
-          id: 'pin-party-faerun',
-          title: 'Gruppo (Costa della Spada)',
-          note: 'Posizione attuale del gruppo sul continente del Faerûn.',
-          normX: 0.255,
-          normY: 0.435,
           isPartyLocation: true
         }
       ]

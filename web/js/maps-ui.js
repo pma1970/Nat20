@@ -1,21 +1,20 @@
-// Interactive Canvas Offline Map Viewer (Zoom 1x..12x, Pan, Touch Pinch, Vector Atlases, Pins, Search, Rename, Local Image Import)
+// Interactive Canvas Offline Map Viewer (Zoom 1x..12x, Pan, Touch Pinch, Detailed Vector Atlases, Pins, Search, Rename, Local Image Import)
 import { icon } from './icons.js';
 import { esc } from './sections.js';
-import {
-  KEY_FAERUN_ILLUSTRATED,
-  FAERUN_HD_LANDMARKS,
-  BUILT_IN_ATLAS_SPECS
-} from './compendium-data.js';
+import { BUILT_IN_ATLAS_SPECS } from './compendium-data.js';
 import { loadMapImageDataUrl } from './storage.js';
 
 const imageCache = new Map();
 
-function isIllustratedFaerun(mapObj) {
-  return mapObj && (mapObj.builtInKey === 'FAERUN_HD' || mapObj.builtInKey === KEY_FAERUN_ILLUSTRATED);
-}
-
 function getAtlasSpec(mapObj) {
   return mapObj && mapObj.builtInKey ? (BUILT_IN_ATLAS_SPECS[mapObj.builtInKey] || null) : null;
+}
+
+function isLandmarkVisibleAtZoom(lm, scale, selectedLandmark) {
+  if (selectedLandmark && selectedLandmark.name === lm.name) return true;
+  if (lm.kind === 'METROPOLIS' || lm.kind === 'SEA' || lm.kind === 'REGION') return true;
+  if (lm.kind === 'CITY' || lm.kind === 'LANDMARK') return scale >= 1.35;
+  return scale >= 1.9;
 }
 
 export function renderMapsSection(vault, activeMap) {
@@ -85,8 +84,7 @@ export class MapCanvasController {
     if (this.atlasSpec) {
       this.img = null;
     } else {
-      const srcKey = isIllustratedFaerun(mapObj) ? (mapObj.assetPath || 'assets/maps/faerun_5e.jpg') : `idb:${mapObj.id}`;
-      this.img = await this.loadImage(srcKey, mapObj);
+      this.img = await this.loadImage(`idb:${mapObj.id}`, mapObj);
     }
 
     this.bindEvents();
@@ -225,9 +223,14 @@ export class MapCanvasController {
       ctx.beginPath(); ctx.moveTo(tx(0), ty(f)); ctx.lineTo(tx(1), ty(f)); ctx.stroke();
     }
 
-    // Landmasses
+    // Landmasses with soft coastal shallow-water halo
+    const shallowWater = dark ? 'rgba(42,76,114,0.34)' : 'rgba(139,192,212,0.42)';
     for (const poly of spec.landMasses) {
       drawPoly(poly);
+      ctx.strokeStyle = shallowWater;
+      ctx.lineWidth = 9 * dpr * Math.min(this.scale, 2.2);
+      ctx.lineJoin = 'round';
+      ctx.stroke();
       ctx.fillStyle = landColor;
       ctx.fill();
       ctx.strokeStyle = coastStroke;
@@ -268,7 +271,7 @@ export class MapCanvasController {
     for (const poly of spec.roads) { drawPoly(poly); ctx.stroke(); }
     ctx.restore();
 
-    // Mountain Peaks
+    // Mountain Peaks (two-tone shaded peaks)
     const peak = 8 * dpr * Math.min(this.scale, 2.2);
     for (const [mx, my] of spec.mountains) {
       const cx = tx(mx), cy = ty(my);
@@ -277,8 +280,20 @@ export class MapCanvasController {
       ctx.lineTo(cx + peak * 0.9, cy + peak * 0.65);
       ctx.lineTo(cx - peak * 0.9, cy + peak * 0.65);
       ctx.closePath();
-      ctx.fillStyle = dark ? 'rgba(86,94,112,0.72)' : 'rgba(158,141,118,0.68)';
+      ctx.fillStyle = dark ? 'rgba(86,94,112,0.75)' : 'rgba(158,141,118,0.72)';
       ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - peak);
+      ctx.lineTo(cx + peak * 0.9, cy + peak * 0.65);
+      ctx.lineTo(cx + peak * 0.05, cy + peak * 0.65);
+      ctx.closePath();
+      ctx.fillStyle = dark ? 'rgba(57,64,80,0.68)' : 'rgba(119,104,84,0.65)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - peak);
+      ctx.lineTo(cx + peak * 0.9, cy + peak * 0.65);
+      ctx.lineTo(cx - peak * 0.9, cy + peak * 0.65);
+      ctx.closePath();
       ctx.strokeStyle = mountainColor;
       ctx.lineWidth = 1.2 * dpr;
       ctx.stroke();
@@ -303,8 +318,9 @@ export class MapCanvasController {
     ctx.textBaseline = 'bottom';
     ctx.fillText('N', ccx, ccy - cr * 1.3);
 
-    // Landmarks (cities, regions, seas)
+    // Landmarks (progressive zoom LOD for crisp readability)
     for (const lm of spec.landmarks) {
+      if (!isLandmarkVisibleAtZoom(lm, this.scale, this.selectedLandmark)) continue;
       const lx = tx(lm.x), ly = ty(lm.y);
       const isSelected = this.selectedLandmark && this.selectedLandmark.name === lm.name;
       if (lm.kind === 'SEA' || lm.kind === 'REGION') {
@@ -475,6 +491,7 @@ export class MapCanvasController {
         let best = null;
         let bestDist = 26 * dpr;
         for (const lm of this.atlasSpec.landmarks) {
+          if (!isLandmarkVisibleAtZoom(lm, this.scale, this.selectedLandmark)) continue;
           const d = Math.hypot(px - (m.left + lm.x * m.drawW), py - (m.top + lm.y * m.drawH));
           if (d < bestDist) { bestDist = d; best = lm; }
         }
@@ -506,8 +523,6 @@ export class MapCanvasController {
 }
 
 export function getLandmarksForMap(mapObj) {
-  if (!mapObj) return [];
-  if (isIllustratedFaerun(mapObj)) return FAERUN_HD_LANDMARKS;
   const spec = getAtlasSpec(mapObj);
   return spec ? spec.landmarks : [];
 }

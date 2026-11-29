@@ -69,18 +69,35 @@ export async function loadInitialVault() {
           parsed.maps = seedMaps;
           parsed.activeMapId = parsed.maps[0].id;
         } else {
-          // Ensure all built-in maps exist (including Costa della Spada & Faerûn Atlante) without duplicating legacy FAERUN_HD
-          const existingKeys = new Set(parsed.maps.map(m =>
-            m.builtInKey === 'FAERUN_HD' ? 'forgotten_realms_faerun_illustrated' : m.builtInKey
-          ).filter(Boolean));
-          let changed = false;
+          // Remove retired illustrated map (faerun_5e.jpg) and ensure both detailed atlases exist
+          const beforeLen = parsed.maps.length;
+          parsed.maps = parsed.maps.filter(m =>
+            m.builtInKey !== 'FAERUN_HD' &&
+            m.builtInKey !== 'forgotten_realms_faerun_illustrated' &&
+            m.id !== 'map-faerun-hd' &&
+            m.id !== 'map-fr-faerun-hd'
+          );
+          let changed = parsed.maps.length !== beforeLen;
+          const seedByKey = Object.fromEntries(seedMaps.map(m => [m.builtInKey, m]));
+          parsed.maps = parsed.maps.map(m => {
+            const s = m.builtInKey ? seedByKey[m.builtInKey] : null;
+            if (s && m.regionSubtitle !== s.regionSubtitle) {
+              changed = true;
+              return { ...m, regionSubtitle: s.regionSubtitle };
+            }
+            return m;
+          });
+          const existingKeys = new Set(parsed.maps.map(m => m.builtInKey).filter(Boolean));
           for (const sm of seedMaps) {
             if (!existingKeys.has(sm.builtInKey)) {
               parsed.maps.push(sm);
               changed = true;
             }
           }
-          if (!parsed.activeMapId) parsed.activeMapId = parsed.maps[0].id;
+          if (!parsed.maps.some(m => m.id === parsed.activeMapId)) {
+            parsed.activeMapId = parsed.maps[0]?.id || null;
+            changed = true;
+          }
           if (changed) saveVault(parsed);
         }
         return parsed;

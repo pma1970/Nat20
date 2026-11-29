@@ -1,5 +1,5 @@
 // Nat20 Offline-First PWA Service Worker
-const CACHE_NAME = 'nat20-pwa-v11';
+const CACHE_NAME = 'nat20-pwa-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -7,7 +7,6 @@ const ASSETS = [
   './manifest.webmanifest',
   './assets/icon-192.png',
   './assets/icon-512.png',
-  './assets/maps/faerun_5e.jpg',
   './assets/data/seed_characters.json',
   './assets/data/srd_5e_spells.json',
   './assets/data/srd_5e_creatures.json',
