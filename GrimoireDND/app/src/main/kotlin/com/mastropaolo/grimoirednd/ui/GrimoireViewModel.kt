@@ -159,6 +159,20 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
+    fun renameCharacter(id: String, newName: String) {
+        val cleanName = newName.trim()
+        if (cleanName.isBlank()) return
+        val v = _uiState.value.vault
+        if (v.characters.none { it.id == id }) return
+        val updated = v.characters.map { ch ->
+            if (ch.id == id) ch.copy(name = cleanName) else ch
+        }
+        persistVault(
+            v.copy(characters = updated),
+            statusMessage = "Personaggio rinominato in \"$cleanName\""
+        )
+    }
+
     fun deleteCharacter(id: String) {
         val v = _uiState.value.vault
         if (v.characters.size <= 1) {

@@ -167,6 +167,7 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
             onToggleKeepScreenOn = viewModel::toggleKeepScreenOn,
             onSelectCharacter = viewModel::selectCharacter,
             onCreateCharacter = viewModel::createCharacter,
+            onRenameCharacter = viewModel::renameCharacter,
             onDuplicateCharacter = viewModel::duplicateCharacter,
             onDeleteCharacter = viewModel::deleteCharacter,
             onUpdateCharacter = { updated -> viewModel.updateActiveCharacter("Scheda aggiornata") { updated } },
@@ -272,6 +273,7 @@ fun GrimoireMainScreen(
     onToggleKeepScreenOn: () -> Unit,
     onSelectCharacter: (String) -> Unit,
     onCreateCharacter: (String, String, SeedCharacters.NewCharacterTemplate, RulesetEdition) -> Unit,
+    onRenameCharacter: (String, String) -> Unit,
     onDuplicateCharacter: (String) -> Unit,
     onDeleteCharacter: (String) -> Unit,
     onUpdateCharacter: (CharacterSheet) -> Unit,
@@ -902,6 +904,7 @@ fun GrimoireMainScreen(
             vault = state.vault,
             onSelectCharacter = onSelectCharacter,
             onCreateCharacter = onCreateCharacter,
+            onRenameCharacter = onRenameCharacter,
             onDuplicateCharacter = onDuplicateCharacter,
             onDeleteCharacter = onDeleteCharacter,
             onOpenLevelUp = {
@@ -1321,7 +1324,7 @@ fun GrimoirePhonePreview() {
         GrimoireMainScreen(
             state = state, character = xam,
             onToggleTheme = {}, onToggleKeepScreenOn = {}, onSelectCharacter = {}, onCreateCharacter = { _, _, _, _ -> },
-            onDuplicateCharacter = {}, onDeleteCharacter = {}, onUpdateCharacter = {},
+            onRenameCharacter = { _, _ -> }, onDuplicateCharacter = {}, onDeleteCharacter = {}, onUpdateCharacter = {},
             onAdjustHp = {}, onSetTempHp = {}, onSetTempMaxHpBonus = {}, onSetTempAcBonus = { _, _ -> }, onToggleInspiration = {}, onSetConcentration = {},
             onRollConcentrationCheck = {}, onDismissConcentrationPrompt = {},
             onToggleCondition = {}, onSetExhaustion = {}, onSetFiendishResilience = {},
@@ -1358,7 +1361,7 @@ fun GrimoireTabletPreview() {
         GrimoireMainScreen(
             state = state, character = crono,
             onToggleTheme = {}, onToggleKeepScreenOn = {}, onSelectCharacter = {}, onCreateCharacter = { _, _, _, _ -> },
-            onDuplicateCharacter = {}, onDeleteCharacter = {}, onUpdateCharacter = {},
+            onRenameCharacter = { _, _ -> }, onDuplicateCharacter = {}, onDeleteCharacter = {}, onUpdateCharacter = {},
             onAdjustHp = {}, onSetTempHp = {}, onSetTempMaxHpBonus = {}, onSetTempAcBonus = { _, _ -> }, onToggleInspiration = {}, onSetConcentration = {},
             onRollConcentrationCheck = {}, onDismissConcentrationPrompt = {},
             onToggleCondition = {}, onSetExhaustion = {}, onSetFiendishResilience = {},

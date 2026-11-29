@@ -312,6 +312,7 @@ fun CharacterVaultDialog(
     vault: GrimoireVault,
     onSelectCharacter: (String) -> Unit,
     onCreateCharacter: (name: String, species: String, template: SeedCharacters.NewCharacterTemplate, ruleset: RulesetEdition) -> Unit,
+    onRenameCharacter: (id: String, newName: String) -> Unit,
     onDuplicateCharacter: (String) -> Unit,
     onDeleteCharacter: (String) -> Unit,
     onOpenLevelUp: () -> Unit,
@@ -322,6 +323,8 @@ fun CharacterVaultDialog(
     onDismiss: () -> Unit
 ) {
     var showCreateForm by remember { mutableStateOf(false) }
+    var renamingCharacter by remember { mutableStateOf<CharacterSheet?>(null) }
+    var deletingCharacter by remember { mutableStateOf<CharacterSheet?>(null) }
 
     if (showCreateForm) {
         CreateCharacterDialog(
@@ -333,6 +336,60 @@ fun CharacterVaultDialog(
             onDismiss = { showCreateForm = false }
         )
         return
+    }
+
+    renamingCharacter?.let { target ->
+        var newName by remember(target.id) { mutableStateOf(target.name) }
+        AlertDialog(
+            onDismissRequest = { renamingCharacter = null },
+            title = { Text("Rinomina Personaggio") },
+            text = {
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    label = { Text("Nome del personaggio") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRenameCharacter(target.id, newName.trim())
+                        renamingCharacter = null
+                    },
+                    enabled = newName.isNotBlank()
+                ) { Text("Salva") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingCharacter = null }) { Text("Annulla") }
+            }
+        )
+    }
+
+    deletingCharacter?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deletingCharacter = null },
+            title = { Text("Elimina Personaggio") },
+            text = {
+                Text(
+                    "Vuoi eliminare definitivamente \"${target.name}\" (${target.species} • ${target.classSummary})?\n\nL'operazione non può essere annullata.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteCharacter(target.id)
+                        deletingCharacter = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = HpRedDark)
+                ) { Text("Elimina") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingCharacter = null }) { Text("Annulla") }
+            }
+        )
     }
 
     AlertDialog(
@@ -398,11 +455,14 @@ fun CharacterVaultDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                IconButton(onClick = { renamingCharacter = char }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Outlined.Edit, "Rinomina", Modifier.size(18.dp))
+                                }
                                 IconButton(onClick = { onDuplicateCharacter(char.id) }, modifier = Modifier.size(32.dp)) {
                                     Icon(Icons.Outlined.ContentCopy, "Duplica", Modifier.size(18.dp))
                                 }
                                 if (vault.characters.size > 1) {
-                                    IconButton(onClick = { onDeleteCharacter(char.id) }, modifier = Modifier.size(32.dp)) {
+                                    IconButton(onClick = { deletingCharacter = char }, modifier = Modifier.size(32.dp)) {
                                         Icon(Icons.Outlined.Delete, "Elimina", tint = HpRedDark, modifier = Modifier.size(18.dp))
                                     }
                                 }
