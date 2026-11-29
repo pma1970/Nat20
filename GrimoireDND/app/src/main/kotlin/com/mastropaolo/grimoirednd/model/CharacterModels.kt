@@ -106,10 +106,13 @@ data class CharacterClassEntry(
 data class CombatStats(
     val armorClass: Int = 10,
     val armorClassNote: String = "",
+    val tempAcBonus: Int = 0,
+    val tempAcLabel: String = "",
     val initiativeOverride: Int? = null,
     val initiativeMisc: Int = 0,
     val speedText: String = "9 m (30 ft.)",
     val maxHp: Int = 10,
+    val tempMaxHpBonus: Int = 0,
     val currentHp: Int = 10,
     val tempHp: Int = 0,
     val hitDiceSpent: Int = 0,
@@ -119,7 +122,13 @@ data class CombatStats(
     val conditions: List<String> = emptyList(),
     val defenses: List<String> = emptyList(),
     val senses: List<String> = emptyList()
-)
+) {
+    val effectiveArmorClass: Int
+        get() = (armorClass + tempAcBonus).coerceAtLeast(1)
+
+    val effectiveMaxHp: Int
+        get() = (maxHp + tempMaxHpBonus).coerceAtLeast(1)
+}
 
 @Serializable
 data class AttackAction(
@@ -350,7 +359,7 @@ data class CharacterSheet(
         val updatedSpellcasting = spellcasting?.let { sc ->
             sc.copy(pactMagic = sc.pactMagic?.copy(usedSlots = 0))
         }
-        val newHp = (combat.currentHp + healAmount).coerceIn(0, combat.maxHp)
+        val newHp = (combat.currentHp + healAmount).coerceIn(0, combat.effectiveMaxHp)
         val newSpent = (combat.hitDiceSpent + hitDiceUsedNow).coerceIn(0, totalLevel)
         return copy(
             combat = combat.copy(
@@ -383,6 +392,9 @@ data class CharacterSheet(
             combat = combat.copy(
                 currentHp = combat.maxHp,
                 tempHp = 0,
+                tempMaxHpBonus = 0,
+                tempAcBonus = 0,
+                tempAcLabel = "",
                 hitDiceSpent = newSpent,
                 deathSaveSuccesses = 0,
                 deathSaveFailures = 0,

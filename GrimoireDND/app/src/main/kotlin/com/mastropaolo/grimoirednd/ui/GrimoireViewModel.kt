@@ -155,10 +155,10 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
                     newTemp -= absorbed
                     damage -= absorbed
                 }
-                val newHp = (c.currentHp - damage).coerceIn(0, c.maxHp)
+                val newHp = (c.currentHp - damage).coerceIn(0, c.effectiveMaxHp)
                 char.copy(combat = c.copy(currentHp = newHp, tempHp = newTemp))
             } else {
-                val newHp = (c.currentHp + delta).coerceIn(0, c.maxHp)
+                val newHp = (c.currentHp + delta).coerceIn(0, c.effectiveMaxHp)
                 char.copy(combat = c.copy(currentHp = newHp))
             }
         }
@@ -167,6 +167,32 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
     fun setTempHp(tempHp: Int) {
         updateActiveCharacter { char ->
             char.copy(combat = char.combat.copy(tempHp = tempHp.coerceAtLeast(0)))
+        }
+    }
+
+    fun setTempMaxHpBonus(bonus: Int) {
+        updateActiveCharacter { char ->
+            val c = char.combat
+            val safeBonus = bonus.coerceIn(0, 200)
+            val delta = safeBonus - c.tempMaxHpBonus
+            val newEffMax = (c.maxHp + safeBonus).coerceAtLeast(1)
+            val newCurrent = if (delta > 0) {
+                (c.currentHp + delta).coerceAtMost(newEffMax)
+            } else {
+                c.currentHp.coerceAtMost(newEffMax)
+            }
+            char.copy(combat = c.copy(tempMaxHpBonus = safeBonus, currentHp = newCurrent))
+        }
+    }
+
+    fun setTempAcBonus(bonus: Int, label: String) {
+        updateActiveCharacter { char ->
+            char.copy(
+                combat = char.combat.copy(
+                    tempAcBonus = bonus.coerceIn(-10, 20),
+                    tempAcLabel = if (bonus == 0) "" else label.trim()
+                )
+            )
         }
     }
 

@@ -138,4 +138,27 @@ class GrimoireLogicTest {
         assertEquals("Costa della Spada", decoded.maps[0].name)
         assertTrue(decoded.maps[0].pins.any { it.isPartyLocation })
     }
+
+    @Test
+    fun tempAcAndTempMaxHpWorkAndResetOnLongRest() {
+        val crono = SeedCharacters.createCronoSorcerer()
+        val buffed = crono.copy(
+            combat = crono.combat.copy(
+                tempAcBonus = 8,
+                tempAcLabel = "Mage Armor + Shield",
+                tempMaxHpBonus = 10,
+                currentHp = 72,
+                tempHp = 15
+            )
+        )
+        assertEquals(20, buffed.combat.effectiveArmorClass)
+        assertEquals(72, buffed.combat.effectiveMaxHp)
+
+        val rested = buffed.applyLongRest()
+        assertEquals(12, rested.combat.effectiveArmorClass)
+        assertEquals("", rested.combat.tempAcLabel)
+        assertEquals(62, rested.combat.effectiveMaxHp)
+        assertEquals(62, rested.combat.currentHp)
+        assertEquals(0, rested.combat.tempHp)
+    }
 }

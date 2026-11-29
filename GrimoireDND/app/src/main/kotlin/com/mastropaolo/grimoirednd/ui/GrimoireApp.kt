@@ -122,6 +122,8 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
             onUpdateCharacter = { updated -> viewModel.updateActiveCharacter("Scheda aggiornata") { updated } },
             onAdjustHp = viewModel::adjustHp,
             onSetTempHp = viewModel::setTempHp,
+            onSetTempMaxHpBonus = viewModel::setTempMaxHpBonus,
+            onSetTempAcBonus = viewModel::setTempAcBonus,
             onToggleInspiration = viewModel::toggleInspiration,
             onSetConcentration = viewModel::setConcentration,
             onToggleCondition = viewModel::toggleCondition,
@@ -202,6 +204,8 @@ fun GrimoireMainScreen(
     onUpdateCharacter: (CharacterSheet) -> Unit,
     onAdjustHp: (Int) -> Unit,
     onSetTempHp: (Int) -> Unit,
+    onSetTempMaxHpBonus: (Int) -> Unit,
+    onSetTempAcBonus: (Int, String) -> Unit,
     onToggleInspiration: () -> Unit,
     onSetConcentration: (String?) -> Unit,
     onToggleCondition: (String) -> Unit,
@@ -451,6 +455,8 @@ fun GrimoireMainScreen(
                                                 character = character,
                                                 onAdjustHp = onAdjustHp,
                                                 onSetTempHp = onSetTempHp,
+                                                onSetTempMaxHpBonus = onSetTempMaxHpBonus,
+                                                onSetTempAcBonus = onSetTempAcBonus,
                                                 onToggleInspiration = onToggleInspiration,
                                                 onSetConcentration = onSetConcentration,
                                                 onToggleCondition = onToggleCondition,
@@ -508,6 +514,8 @@ fun GrimoireMainScreen(
                                                 character = character,
                                                 onAdjustHp = onAdjustHp,
                                                 onSetTempHp = onSetTempHp,
+                                                onSetTempMaxHpBonus = onSetTempMaxHpBonus,
+                                                onSetTempAcBonus = onSetTempAcBonus,
                                                 onToggleInspiration = onToggleInspiration,
                                                 onSetConcentration = onSetConcentration,
                                                 onToggleCondition = onToggleCondition,
@@ -642,6 +650,8 @@ fun GrimoireMainScreen(
                                 character = character,
                                 onAdjustHp = onAdjustHp,
                                 onSetTempHp = onSetTempHp,
+                                onSetTempMaxHpBonus = onSetTempMaxHpBonus,
+                                onSetTempAcBonus = onSetTempAcBonus,
                                 onToggleInspiration = onToggleInspiration,
                                 onSetConcentration = onSetConcentration,
                                 onToggleCondition = onToggleCondition,
@@ -872,7 +882,8 @@ private fun CompactVitalsStrip(
     onRollInitiative: () -> Unit
 ) {
     val c = character.combat
-    val hpRatio = if (c.maxHp > 0) c.currentHp.toFloat() / c.maxHp.toFloat() else 0f
+    val effMaxHp = c.effectiveMaxHp
+    val hpRatio = if (effMaxHp > 0) c.currentHp.toFloat() / effMaxHp.toFloat() else 0f
     val hpColor = when {
         hpRatio > 0.5f -> HpGreenDark
         hpRatio > 0.25f -> HpAmberDark
@@ -898,7 +909,7 @@ private fun CompactVitalsStrip(
                     Icon(Icons.Outlined.Remove, "Danno -1", tint = HpRedDark, modifier = Modifier.size(16.dp))
                 }
                 Text(
-                    "PF ${c.currentHp}/${c.maxHp}" + if (c.tempHp > 0) " (+${c.tempHp})" else "",
+                    "PF ${c.currentHp}/$effMaxHp" + if (c.tempHp > 0) " (+${c.tempHp})" else "",
                     style = MaterialTheme.typography.labelLarge,
                     color = hpColor,
                     fontWeight = FontWeight.Bold
@@ -912,7 +923,7 @@ private fun CompactVitalsStrip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("CA ${c.armorClass}", style = MaterialTheme.typography.labelLarge)
+                Text("CA ${c.effectiveArmorClass}", style = MaterialTheme.typography.labelLarge)
                 Text(
                     "Init ${formatSigned(character.initiativeBonus)}",
                     style = MaterialTheme.typography.labelLarge,
@@ -1041,7 +1052,7 @@ fun GrimoirePhonePreview() {
             state = state, character = xam,
             onToggleTheme = {}, onSelectCharacter = {}, onCreateCharacter = { _, _, _, _ -> },
             onDuplicateCharacter = {}, onDeleteCharacter = {}, onUpdateCharacter = {},
-            onAdjustHp = {}, onSetTempHp = {}, onToggleInspiration = {}, onSetConcentration = {},
+            onAdjustHp = {}, onSetTempHp = {}, onSetTempMaxHpBonus = {}, onSetTempAcBonus = { _, _ -> }, onToggleInspiration = {}, onSetConcentration = {},
             onToggleCondition = {}, onSetDeathSaves = { _, _ -> }, onToggleSaveProf = {},
             onCycleSkillProf = {}, onAdjustResource = { _, _ -> }, onSaveResource = {},
             onDeleteResource = {}, onTogglePactSlot = {}, onToggleStandardSlot = { _, _ -> },
@@ -1073,7 +1084,7 @@ fun GrimoireTabletPreview() {
             state = state, character = crono,
             onToggleTheme = {}, onSelectCharacter = {}, onCreateCharacter = { _, _, _, _ -> },
             onDuplicateCharacter = {}, onDeleteCharacter = {}, onUpdateCharacter = {},
-            onAdjustHp = {}, onSetTempHp = {}, onToggleInspiration = {}, onSetConcentration = {},
+            onAdjustHp = {}, onSetTempHp = {}, onSetTempMaxHpBonus = {}, onSetTempAcBonus = { _, _ -> }, onToggleInspiration = {}, onSetConcentration = {},
             onToggleCondition = {}, onSetDeathSaves = { _, _ -> }, onToggleSaveProf = {},
             onCycleSkillProf = {}, onAdjustResource = { _, _ -> }, onSaveResource = {},
             onDeleteResource = {}, onTogglePactSlot = {}, onToggleStandardSlot = { _, _ -> },

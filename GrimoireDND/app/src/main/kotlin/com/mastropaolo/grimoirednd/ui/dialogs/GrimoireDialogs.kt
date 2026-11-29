@@ -391,7 +391,7 @@ fun CharacterVaultDialog(
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                     Text(
-                                        "PF ${char.combat.currentHp}/${char.combat.maxHp} • CA ${char.combat.armorClass} • ${char.ruleset.label}",
+                                        "PF ${char.combat.currentHp}/${char.combat.effectiveMaxHp} • CA ${char.combat.effectiveArmorClass} • ${char.ruleset.label}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

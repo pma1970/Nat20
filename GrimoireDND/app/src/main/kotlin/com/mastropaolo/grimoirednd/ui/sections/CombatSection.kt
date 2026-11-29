@@ -4,8 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -31,6 +33,8 @@ fun CombatSectionContent(
     character: CharacterSheet,
     onAdjustHp: (Int) -> Unit,
     onSetTempHp: (Int) -> Unit,
+    onSetTempMaxHpBonus: (Int) -> Unit,
+    onSetTempAcBonus: (Int, String) -> Unit,
     onToggleInspiration: () -> Unit,
     onSetConcentration: (String?) -> Unit,
     onToggleCondition: (String) -> Unit,
@@ -45,9 +49,11 @@ fun CombatSectionContent(
     modifier: Modifier = Modifier
 ) {
     var showHpCustomDialog by remember { mutableStateOf(false) }
+    var showTempAcDialog by remember { mutableStateOf(false) }
     var showConditionsDialog by remember { mutableStateOf(false) }
     val combat = character.combat
-    val hpRatio = if (combat.maxHp > 0) combat.currentHp.toFloat() / combat.maxHp.toFloat() else 0f
+    val effMaxHp = combat.effectiveMaxHp
+    val hpRatio = if (effMaxHp > 0) combat.currentHp.toFloat() / effMaxHp.toFloat() else 0f
     val hpColor = when {
         hpRatio > 0.5f -> HpGreenDark
         hpRatio > 0.25f -> HpAmberDark
@@ -58,15 +64,24 @@ fun CombatSectionContent(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Core Vitals Row: AC, Initiative, Speed, Inspiration
+        // Core Vitals Row: AC (tappable for Mage Armor / Shield / Haste!), Initiative, Speed, Inspiration
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            val acSubtitle = when {
+                combat.tempAcBonus != 0 && combat.tempAcLabel.isNotBlank() ->
+                    "${formatSigned(combat.tempAcBonus)} ${combat.tempAcLabel}"
+                combat.tempAcBonus != 0 ->
+                    "Base ${combat.armorClass} (${formatSigned(combat.tempAcBonus)})"
+                else -> "Tocca: bonus CA"
+            }
             VitalTile(
                 label = "CA",
-                value = combat.armorClass.toString(),
-                subtitle = combat.armorClassNote.ifBlank { "Difesa" },
+                value = combat.effectiveArmorClass.toString(),
+                subtitle = acSubtitle,
+                highlighted = combat.tempAcBonus != 0,
+                onClick = { showTempAcDialog = true },
                 modifier = Modifier.weight(1f)
             )
             VitalTile(
@@ -108,7 +123,7 @@ fun CombatSectionContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text("Punti Ferita", style = MaterialTheme.typography.titleMedium)
                         Text(
                             "Dadi Vita: ${character.hitDiceAvailable}/${character.totalLevel} (${character.hitDiceSummary})",
@@ -120,23 +135,23 @@ fun CombatSectionContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        if (combat.tempHp > 0) {
+                        if (combat.tempMaxHpBonus > 0) {
                             Surface(
-                                color = TempHpCyan.copy(alpha = 0.2f),
+                                color = HpGreenDark.copy(alpha = 0.18f),
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.clickable { showHpCustomDialog = true }
                             ) {
                                 Text(
-                                    "+${combat.tempHp} Temp",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = TempHpCyan,
+                                    "+${combat.tempMaxHpBonus} Max",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = HpGreenDark,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                                 )
                             }
                         }
                         Text(
-                            "${combat.currentHp} / ${combat.maxHp}",
+                            "${combat.currentHp} / $effMaxHp",
                             style = MaterialTheme.typography.headlineSmall,
                             color = hpColor
                         )
@@ -165,9 +180,87 @@ fun CombatSectionContent(
                     FilledTonalButton(
                         onClick = { showHpCustomDialog = true },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.weight(1.4f).height(36.dp)
+                        modifier = Modifier.weight(1.3f).height(36.dp)
                     ) {
-                        Text("Danno / Temp", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        Text("Danno/Cura", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                }
+
+                // Dedicated always-visible Temporary HP bar!
+                Surface(
+                    color = if (combat.tempHp > 0) TempHpCyan.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(
+                        1.dp,
+                        if (combat.tempHp > 0) TempHpCyan.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { showHpCustomDialog = true }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.Security,
+                                contentDescription = null,
+                                tint = TempHpCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                Text(
+                                    "PF Temporanei",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (combat.tempHp > 0) TempHpCyan else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    "Assorbiti prima dei PF reali",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            IconButton(
+                                onClick = { onSetTempHp((combat.tempHp - 1).coerceAtLeast(0)) },
+                                enabled = combat.tempHp > 0,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(Icons.Outlined.Remove, "Riduci PF Temp", Modifier.size(16.dp))
+                            }
+                            Text(
+                                "+${combat.tempHp}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (combat.tempHp > 0) TempHpCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold
+                            )
+                            IconButton(
+                                onClick = { onSetTempHp(combat.tempHp + 1) },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(Icons.Outlined.Add, "Aumenta PF Temp", Modifier.size(16.dp))
+                            }
+                            FilledTonalButton(
+                                onClick = { showHpCustomDialog = true },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.height(30.dp)
+                            ) {
+                                Text("Imposta", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                     }
                 }
 
@@ -293,8 +386,9 @@ fun CombatSectionContent(
     if (showHpCustomDialog) {
         HpCustomDialog(
             currentHp = combat.currentHp,
-            maxHp = combat.maxHp,
+            baseMaxHp = combat.maxHp,
             currentTempHp = combat.tempHp,
+            currentTempMaxHpBonus = combat.tempMaxHpBonus,
             onDismiss = { showHpCustomDialog = false },
             onApplyDelta = { delta ->
                 onAdjustHp(delta)
@@ -303,7 +397,25 @@ fun CombatSectionContent(
             onSetTemp = { temp ->
                 onSetTempHp(temp)
                 showHpCustomDialog = false
+            },
+            onSetTempMaxBonus = { bonus ->
+                onSetTempMaxHpBonus(bonus)
+                showHpCustomDialog = false
             }
+        )
+    }
+
+    if (showTempAcDialog) {
+        TempAcBonusDialog(
+            baseAc = combat.armorClass,
+            baseAcNote = combat.armorClassNote,
+            currentBonus = combat.tempAcBonus,
+            currentLabel = combat.tempAcLabel,
+            onApply = { bonus, label ->
+                onSetTempAcBonus(bonus, label)
+                showTempAcDialog = false
+            },
+            onDismiss = { showTempAcDialog = false }
         )
     }
 
@@ -657,23 +769,31 @@ private fun ResourceCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HpCustomDialog(
     currentHp: Int,
-    maxHp: Int,
+    baseMaxHp: Int,
     currentTempHp: Int,
+    currentTempMaxHpBonus: Int,
     onDismiss: () -> Unit,
     onApplyDelta: (Int) -> Unit,
-    onSetTemp: (Int) -> Unit
+    onSetTemp: (Int) -> Unit,
+    onSetTempMaxBonus: (Int) -> Unit
 ) {
     var amountText by remember { mutableStateOf("") }
     var tempText by remember { mutableStateOf(currentTempHp.toString()) }
+    var maxBonusText by remember { mutableStateOf(currentTempMaxHpBonus.toString()) }
+    val effMax = baseMaxHp + currentTempMaxHpBonus
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Gestione PF ($currentHp / $maxHp)") },
+        title = { Text("Gestione PF ($currentHp / $effMax)") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it.filter { ch -> ch.isDigit() } },
@@ -700,35 +820,188 @@ private fun HpCustomDialog(
                         Text("Cura PF")
                     }
                 }
+
                 HorizontalDivider()
+                Text("PF Temporanei", style = MaterialTheme.typography.labelLarge, color = TempHpCyan)
                 OutlinedTextField(
                     value = tempText,
                     onValueChange = { tempText = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("PF Temporanei (es. 15 per Dark One's Blessing)") },
+                    label = { Text("Valore PF Temporanei (non si sommano in 5e)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = { onSetTemp(15) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("+15 Temp")
+                    OutlinedButton(onClick = { onSetTemp(15) }) {
+                        Text("+15 (Dark One's Blessing)")
                     }
-                    FilledTonalButton(
-                        onClick = { onSetTemp(tempText.toIntOrNull() ?: 0) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Imposta Temp")
+                    OutlinedButton(onClick = { onSetTemp(25) }) {
+                        Text("+25 (Armor of Agathys 5°)")
+                    }
+                    if (currentTempHp > 0) {
+                        OutlinedButton(onClick = { onSetTemp(0) }) { Text("Azzera (0)") }
+                    }
+                    FilledTonalButton(onClick = { onSetTemp(tempText.toIntOrNull() ?: 0) }) {
+                        Text("Imposta")
+                    }
+                }
+
+                HorizontalDivider()
+                Text("Bonus PF Massimi Temporanei (es. Aid)", style = MaterialTheme.typography.labelLarge, color = HpGreenDark)
+                OutlinedTextField(
+                    value = maxBonusText,
+                    onValueChange = { maxBonusText = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Bonus PF Max (Base $baseMaxHp)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(5, 10, 15, 20).forEach { preset ->
+                        FilterChip(
+                            selected = currentTempMaxHpBonus == preset,
+                            onClick = { onSetTempMaxBonus(preset) },
+                            label = { Text("+$preset") }
+                        )
+                    }
+                    if (currentTempMaxHpBonus > 0) {
+                        OutlinedButton(onClick = { onSetTempMaxBonus(0) }) { Text("Azzera") }
+                    }
+                    FilledTonalButton(onClick = { onSetTempMaxBonus(maxBonusText.toIntOrNull() ?: 0) }) {
+                        Text("Applica")
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Chiudi") }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TempAcBonusDialog(
+    baseAc: Int,
+    baseAcNote: String,
+    currentBonus: Int,
+    currentLabel: String,
+    onApply: (bonus: Int, label: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var bonus by remember { mutableIntStateOf(currentBonus) }
+    var label by remember { mutableStateOf(currentLabel) }
+    val effectiveAc = (baseAc + bonus).coerceAtLeast(1)
+
+    val presets = listOf(
+        "Mage Armor" to 3,
+        "Haste" to 2,
+        "Shield" to 5,
+        "Copertura ½" to 2,
+        "Copertura ¾" to 5
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Classe Armatura Temporanea") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("CA Base: $baseAc", style = MaterialTheme.typography.labelMedium)
+                            if (baseAcNote.isNotBlank()) {
+                                Text(baseAcNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                            }
+                        }
+                        Text(
+                            "CA $effectiveAc",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Text("Incantesimi / Effetti Rapidi (tocca per sommare)", style = MaterialTheme.typography.labelLarge)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    presets.forEach { (presetName, delta) ->
+                        val active = label.contains(presetName, ignoreCase = true)
+                        FilterChip(
+                            selected = active,
+                            onClick = {
+                                if (active) {
+                                    bonus -= delta
+                                    label = label.split(" + ")
+                                        .filterNot { it.equals(presetName, ignoreCase = true) }
+                                        .joinToString(" + ")
+                                } else {
+                                    bonus += delta
+                                    label = listOfNotNull(label.ifBlank { null }, presetName).joinToString(" + ")
+                                }
+                            },
+                            label = { Text("$presetName (+$delta)") }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Bonus totale CA:", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilledTonalIconButton(onClick = { bonus-- }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Outlined.Remove, null, Modifier.size(16.dp))
+                        }
+                        Text(formatSigned(bonus), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        FilledTonalIconButton(onClick = { bonus++ }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Outlined.Add, null, Modifier.size(16.dp))
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text("Etichetta (es. Mage Armor, Scudo...)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onApply(bonus, label) }) { Text("Applica") }
+        },
+        dismissButton = {
+            Row {
+                if (bonus != 0) {
+                    TextButton(onClick = { onApply(0, "") }) { Text("Ripristina Base") }
+                }
+                TextButton(onClick = onDismiss) { Text("Annulla") }
+            }
         }
     )
 }
