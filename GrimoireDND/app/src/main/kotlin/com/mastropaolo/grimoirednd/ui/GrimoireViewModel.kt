@@ -5,7 +5,9 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mastropaolo.grimoirednd.data.CharacterRepository
+import com.mastropaolo.grimoirednd.data.CompendiumSpell
 import com.mastropaolo.grimoirednd.data.SeedCharacters
+import com.mastropaolo.grimoirednd.data.SpellCompendiumRepository
 import com.mastropaolo.grimoirednd.model.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +26,8 @@ data class ConcentrationCheckPrompt(
 data class GrimoireUiState(
     val isLoaded: Boolean = false,
     val vault: GrimoireVault = GrimoireVault(),
+    val compendiumSpells: List<CompendiumSpell> = emptyList(),
+    val isCompendiumLoading: Boolean = true,
     val rollHistory: List<DiceRollResult> = emptyList(),
     val rollMode: RollMode = RollMode.NORMAL,
     val latestRollBanner: DiceRollResult? = null,
@@ -41,6 +45,7 @@ data class GrimoireUiState(
 
 class GrimoireViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = CharacterRepository(application.applicationContext)
+    private val compendiumRepository = SpellCompendiumRepository(application.applicationContext)
 
     private val _uiState = MutableStateFlow(GrimoireUiState())
     val uiState: StateFlow<GrimoireUiState> = _uiState.asStateFlow()
@@ -52,6 +57,15 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
                 it.copy(
                     isLoaded = true,
                     vault = loaded
+                )
+            }
+        }
+        viewModelScope.launch {
+            val spells = compendiumRepository.loadAllSpells()
+            _uiState.update {
+                it.copy(
+                    compendiumSpells = spells,
+                    isCompendiumLoading = false
                 )
             }
         }
@@ -751,6 +765,64 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
             v.copy(activeMapId = nextActive, maps = remaining),
             statusMessage = "Mappa \"${target.name}\" eliminata"
         )
+    }
+
+    // --- Spell Compendium ---
+
+    fun addCompendiumSpellToActiveCharacter(spell: CompendiumSpell) {
+        val active = _uiState.value.activeCharacter ?: return
+        val existingSc = active.spellcasting ?: SpellcastingProfile(
+            enabled = true,
+            classLabel = active.classes.firstOrNull()?.className ?: "Incantatore",
+            ability = Ability.CHA
+        )
+        val alreadyExists = existingSc.spells.any {
+            it.name.trim().equals(spell.name.trim(), ignoreCase = true)
+        }
+        if (alreadyExists) {
+            _uiState.update {
+                it.copy(statusMessage = "${spell.name} è già nel Grimorio di ${active.name}")
+            }
+            return
+        }
+        val entry = spell.toSpellEntry(active)
+        updateActiveCharacter("Aggiunto ${spell.name} al Grimorio di ${active.name}") { ch ->
+            val sc = ch.spellcasting ?: SpellcastingProfile(
+                enabled = true,
+                classLabel = ch.classes.firstOrNull()?.className ?: "Incantatore",
+                ability = Ability.CHA
+            )
+            val updatedSpells = (sc.spells + entry).sortedWith(
+                compareBy<SpellEntry> { it.level }.thenBy { it.name }
+            )
+            ch.copy(spellcasting = sc.copy(enabled = true, spells = updatedSpells))
+        }
+    }
+
+    fun importCompendiumSpellsJson(rawJson: String) {
+        viewModelScope.launch {
+            compendiumRepository.importCustomSpells(rawJson)
+                .onSuccess { (count, merged) ->
+                    _uiState.update {
+                        it.copy(
+                            compendiumSpells = merged,
+                            isCompendiumLoading = false,
+                            statusMessage = if (count == 1) {
+                                "Importato 1 incantesimo nel Compendio"
+                            } else {
+                                "Importati $count incantesimi nel Compendio"
+                            }
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            statusMessage = "Errore importazione Compendio: ${err.message ?: "JSON non valido"}"
+                        )
+                    }
+                }
+        }
     }
 
     // --- JSON Export / Import ---

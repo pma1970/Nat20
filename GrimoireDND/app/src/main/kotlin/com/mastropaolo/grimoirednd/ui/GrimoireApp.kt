@@ -28,6 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mastropaolo.grimoirednd.data.CompendiumSpell
 import com.mastropaolo.grimoirednd.data.SeedCharacters
 import com.mastropaolo.grimoirednd.model.*
 import com.mastropaolo.grimoirednd.ui.dialogs.*
@@ -45,10 +46,13 @@ private enum class PhoneTab(val label: String, val icon: ImageVector) {
 private enum class TabletTab(val label: String, val icon: ImageVector) {
     TABLETOP("Tavolo", Icons.Outlined.Dashboard),
     SPELLS("Grimorio", Icons.Outlined.AutoAwesome),
+    COMPENDIUM("Compendio", Icons.Outlined.AutoStories),
     FEATURES("Tratti", Icons.AutoMirrored.Outlined.MenuBook),
     INVENTORY("Zaino & Storia", Icons.Outlined.Backpack),
     MAPS("Mappe", Icons.Outlined.Map)
 }
+
+private enum class PhoneOverlay { NONE, MAPS, COMPENDIUM }
 
 private enum class ExportTarget { SINGLE_CHARACTER, FULL_VAULT }
 
@@ -111,6 +115,22 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
             runCatching {
                 context.contentResolver.openOutputStream(uri)?.use { out ->
                     PdfSheetExporter.exportToStream(active, out)
+                }
+            }
+        }
+    }
+
+    val importCompendiumLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    input.bufferedReader(Charsets.UTF_8).readText()
+                }
+            }.onSuccess { text ->
+                if (!text.isNullOrBlank()) {
+                    viewModel.importCompendiumSpellsJson(text)
                 }
             }
         }
@@ -224,7 +244,11 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
                 importMapLauncher.launch(arrayOf("image/*"))
             },
             onRenameMap = viewModel::renameMap,
-            onDeleteCustomMap = viewModel::deleteCustomMap
+            onDeleteCustomMap = viewModel::deleteCustomMap,
+            onAddCompendiumSpell = viewModel::addCompendiumSpellToActiveCharacter,
+            onTriggerImportCompendium = {
+                importCompendiumLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            }
         )
 
         pendingImportMapUri?.let { uri ->
@@ -311,10 +335,12 @@ fun GrimoireMainScreen(
     onDeleteMapPin: (String, String) -> Unit,
     onTriggerImportMap: () -> Unit,
     onRenameMap: (String, String, String) -> Unit,
-    onDeleteCustomMap: (String) -> Unit
+    onDeleteCustomMap: (String) -> Unit,
+    onAddCompendiumSpell: (CompendiumSpell) -> Unit,
+    onTriggerImportCompendium: () -> Unit
 ) {
     var phoneTab by remember { mutableStateOf(PhoneTab.COMBAT) }
-    var phoneShowMaps by remember { mutableStateOf(false) }
+    var phoneOverlay by remember { mutableStateOf(PhoneOverlay.NONE) }
     var tabletTab by remember { mutableStateOf(TabletTab.TABLETOP) }
 
     // Modals state
@@ -397,11 +423,42 @@ fun GrimoireMainScreen(
                     },
                     actions = {
                         if (!isTablet) {
-                            IconButton(onClick = { phoneShowMaps = !phoneShowMaps }) {
+                            IconButton(
+                                onClick = {
+                                    phoneOverlay = if (phoneOverlay == PhoneOverlay.COMPENDIUM) {
+                                        PhoneOverlay.NONE
+                                    } else {
+                                        PhoneOverlay.COMPENDIUM
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Outlined.AutoStories,
+                                    contentDescription = "Compendio Incantesimi",
+                                    tint = if (phoneOverlay == PhoneOverlay.COMPENDIUM) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        LocalContentColor.current
+                                    }
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    phoneOverlay = if (phoneOverlay == PhoneOverlay.MAPS) {
+                                        PhoneOverlay.NONE
+                                    } else {
+                                        PhoneOverlay.MAPS
+                                    }
+                                }
+                            ) {
                                 Icon(
                                     Icons.Outlined.Map,
                                     contentDescription = "Mappe",
-                                    tint = if (phoneShowMaps) MaterialTheme.colorScheme.primary else LocalContentColor.current
+                                    tint = if (phoneOverlay == PhoneOverlay.MAPS) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        LocalContentColor.current
+                                    }
                                 )
                             }
                         }
@@ -435,9 +492,9 @@ fun GrimoireMainScreen(
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         PhoneTab.entries.forEach { tab ->
                             NavigationBarItem(
-                                selected = !phoneShowMaps && phoneTab == tab,
+                                selected = phoneOverlay == PhoneOverlay.NONE && phoneTab == tab,
                                 onClick = {
-                                    phoneShowMaps = false
+                                    phoneOverlay = PhoneOverlay.NONE
                                     phoneTab = tab
                                 },
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
@@ -669,6 +726,18 @@ fun GrimoireMainScreen(
                                         )
                                     }
                                 }
+                                TabletTab.COMPENDIUM -> {
+                                    SpellCompendiumSectionContent(
+                                        spells = state.compendiumSpells,
+                                        isLoading = state.isCompendiumLoading,
+                                        activeCharacter = character,
+                                        onAddSpellToCharacter = onAddCompendiumSpell,
+                                        onRollFormula = onRollFormula,
+                                        onRollSpellAttack = onRollD20,
+                                        onTriggerImportCompendiumJson = onTriggerImportCompendium,
+                                        modifier = Modifier.padding(16.dp)
+                                    )
+                                }
                                 TabletTab.FEATURES -> {
                                     FeaturesSectionContent(
                                         character = character,
@@ -715,7 +784,7 @@ fun GrimoireMainScreen(
                             }
                         }
                     }
-                } else if (phoneShowMaps) {
+                } else if (phoneOverlay == PhoneOverlay.MAPS) {
                     MapsSectionContent(
                         maps = state.vault.maps,
                         activeMap = state.activeMap,
@@ -727,6 +796,20 @@ fun GrimoireMainScreen(
                         onTriggerImportMap = onTriggerImportMap,
                         onRenameMap = onRenameMap,
                         onDeleteCustomMap = onDeleteCustomMap,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                } else if (phoneOverlay == PhoneOverlay.COMPENDIUM) {
+                    SpellCompendiumSectionContent(
+                        spells = state.compendiumSpells,
+                        isLoading = state.isCompendiumLoading,
+                        activeCharacter = character,
+                        onAddSpellToCharacter = onAddCompendiumSpell,
+                        onRollFormula = onRollFormula,
+                        onRollSpellAttack = onRollD20,
+                        onTriggerImportCompendiumJson = onTriggerImportCompendium,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
@@ -1257,7 +1340,8 @@ fun GrimoirePhonePreview() {
             onTriggerExportSingle = {}, onTriggerExportPdf = {}, onTriggerExportVault = {}, onTriggerImport = {},
             onSelectMap = {}, onSetPartyLocation = { _, _, _, _ -> },
             onAddMapPin = { _, _, _, _, _, _ -> }, onDeleteMapPin = { _, _ -> },
-            onTriggerImportMap = {}, onRenameMap = { _, _, _ -> }, onDeleteCustomMap = {}
+            onTriggerImportMap = {}, onRenameMap = { _, _, _ -> }, onDeleteCustomMap = {},
+            onAddCompendiumSpell = {}, onTriggerImportCompendium = {}
         )
     }
 }
@@ -1293,7 +1377,8 @@ fun GrimoireTabletPreview() {
             onTriggerExportSingle = {}, onTriggerExportPdf = {}, onTriggerExportVault = {}, onTriggerImport = {},
             onSelectMap = {}, onSetPartyLocation = { _, _, _, _ -> },
             onAddMapPin = { _, _, _, _, _, _ -> }, onDeleteMapPin = { _, _ -> },
-            onTriggerImportMap = {}, onRenameMap = { _, _, _ -> }, onDeleteCustomMap = {}
+            onTriggerImportMap = {}, onRenameMap = { _, _, _ -> }, onDeleteCustomMap = {},
+            onAddCompendiumSpell = {}, onTriggerImportCompendium = {}
         )
     }
 }

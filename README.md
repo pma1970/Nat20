@@ -7,8 +7,8 @@ App nativa **Android** in **Kotlin + Jetpack Compose (Material 3)** per gestire 
 ## Funzionalità principali
 - **100% Locale & Offline**: nessun permesso `INTERNET`, archivio salvato in locale (`grimoire_vault.json`) con **Export / Import JSON** (singolo personaggio o intero archivio) ed **Export Scheda in PDF A4** tramite file manager Android.
 - **Layout adattivo Smartphone + Tablet**:
-  - **Smartphone (`< 600 dp`)**: barra vitale sempre visibile + 5 tab (*Scheda, Azione, Magia, Tratti, Zaino*) + icona **Mappe** in alto.
-  - **Tablet (`>= 600 dp` / `>= 840 dp`)**: menu laterale sinistro (`NavigationRail`) con **Vista Tavolo panoramica a 2 o 3 colonne**, Grimorio, Tratti, Zaino & Storia e **Mappe**.
+  - **Smartphone (`< 600 dp`)**: barra vitale sempre visibile + 5 tab (*Scheda, Azione, Magia, Tratti, Zaino*) + icone **Compendio Incantesimi** e **Mappe** in alto.
+  - **Tablet (`>= 600 dp` / `>= 840 dp`)**: menu laterale sinistro (`NavigationRail`) con **Vista Tavolo panoramica a 2 o 3 colonne**, Grimorio, **Compendio Incantesimi**, Tratti, Zaino & Storia e **Mappe**.
 - **Personaggi precaricati (più creazione/importazione illimitata)**:
   - **Xam** — *Tiefling Warlock 10 (L'Immondo / Patto del Tomo)* da [Warlock.pdf](Warlock.pdf) (esempio JSON: [scheda_xam.json](scheda_xam.json))
   - **Crono Lancetti** — *Lignaggio Personalizzato Stregone 10 (Clockwork Soul)* da [Sorcerer.pdf](Sorcerer.pdf) (esempio JSON: [scheda_crono_lancetti.json](scheda_crono_lancetti.json))
@@ -21,8 +21,9 @@ App nativa **Android** in **Kotlin + Jetpack Compose (Material 3)** per gestire 
   - **Lancia-dadi integrato** (tocca qualsiasi caratteristica, TS, abilità, iniziativa, attacco o formula danni incantesimo).
   - **Riposo Breve / Riposo Lungo** automatico + **Salita di Livello guidata (*Level Up*)**.
   - **Grimorio in italiano** con descrizioni complete, badge colorati **`AZIONE BONUS`** / **`REAZIONE`** e filtri rapidi.
+  - **Compendio Incantesimi D&D 5e offline**: motore di ricerca istantaneo su **327 incantesimi** (tutti i 319 ufficiali SRD 5.1 + gli incantesimi extra delle schede), con filtri per **Classe** (incluso filtro 1-tap *Solo classe del PG attivo*), **Livello (Trucchetti–9°)**, **Scuola**, **Azione Bonus / Reazione / Rituale / Concentrazione**, aggiunta al Grimorio con 1 tocco (calcolo automatico CD/Attacco), tiro dadi diretto e **Importa JSON** per incantesimi Homebrew.
   - **Zaino con Sintonizzazione (`X/3`)**, filtri Equipaggiati/Sintonizzati e **Diario di Campagna** (*Sessioni, PNG, Missioni*).
-  - **Sezione Mappe interattive offline**: **Costa della Spada** e **Faerûn (Forgotten Realms)** con zoom fino a **8×**, ricerca **Luoghi & Pin**, segnalino **"Siamo qui"**, segnaposto custom e **Importa Mappa** da immagini locali (PNG/JPG).
+  - **Sezione Mappe interattive offline**: **Faerûn HD (Illustrata)**, **Costa della Spada** e **Faerûn (Atlante)** con zoom fluido fino a **12×**, ricerca **Luoghi & Pin**, segnalino **"Siamo qui"**, segnaposto custom, **Rinomina Mappa** e **Importa Mappa** da immagini locali (PNG/JPG).
   - **Tema Scuro / Chiaro**, accenti per personaggio e **Schermo sempre acceso** (*Keep Screen On*).
 
 ---

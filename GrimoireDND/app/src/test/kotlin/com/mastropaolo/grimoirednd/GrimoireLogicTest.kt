@@ -216,4 +216,56 @@ class GrimoireLogicTest {
         val exhausted = crono.copy(combat = crono.combat.copy(exhaustionLevel = 3))
         assertEquals(2, exhausted.applyLongRest().combat.exhaustionLevel)
     }
+
+    @Test
+    fun spellCompendium_assetParsesAndConvertsToCharacterSpell() {
+        val assetFile = java.io.File("src/main/assets/spells/srd_5e_spells.json")
+        assertTrue("SRD spell asset should exist at ${assetFile.absolutePath}", assetFile.exists())
+
+        val parsed = com.mastropaolo.grimoirednd.data.SpellCompendiumRepository
+            .parseSpellsJson(assetFile.readText(Charsets.UTF_8))
+            .getOrThrow()
+
+        assertTrue("Expected 320+ spells, got ${parsed.size}", parsed.size >= 320)
+
+        val fireball = parsed.first { it.name.equals("Fireball", ignoreCase = true) }
+        assertEquals(3, fireball.level)
+        assertEquals("Invocazione", fireball.schoolIt)
+        assertTrue("Stregone" in fireball.classesIt)
+        assertTrue("Mago" in fireball.classesIt)
+        assertEquals("8d6", fireball.damageFormula)
+        assertTrue(fireball.descriptionEn.isNotBlank())
+
+        val mistyStep = parsed.first { it.name.equals("Misty Step", ignoreCase = true) }
+        assertTrue(mistyStep.isBonusAction)
+
+        val shield = parsed.first { it.name.equals("Shield", ignoreCase = true) }
+        assertTrue(shield.isReaction)
+
+        val eldritch = parsed.first { it.name.equals("Eldritch Blast", ignoreCase = true) }
+        assertTrue(eldritch.descriptionIt.isNotBlank())
+
+        assertTrue(parsed.any { it.name.equals("Wish", ignoreCase = true) && it.level == 9 })
+        assertTrue(parsed.any { it.name.equals("Synaptic Static", ignoreCase = true) })
+        assertTrue(parsed.any { it.name.equals("Toll the Dead", ignoreCase = true) })
+
+        val xam = SeedCharacters.createXamWarlock()
+        val crono = SeedCharacters.createCronoSorcerer()
+        assertEquals(
+            setOf("Warlock"),
+            com.mastropaolo.grimoirednd.data.SpellCompendiumRepository.matchingCompendiumClasses(xam)
+        )
+        assertEquals(
+            setOf("Stregone"),
+            com.mastropaolo.grimoirednd.data.SpellCompendiumRepository.matchingCompendiumClasses(crono)
+        )
+
+        val xamFireball = fireball.toSpellEntry(xam)
+        assertEquals("DES 17", xamFireball.saveOrAttack)
+        assertEquals("8d6", xamFireball.damageFormula)
+
+        val xamBlast = eldritch.toSpellEntry(xam)
+        assertEquals("+9", xamBlast.saveOrAttack)
+        assertEquals("1d10", xamBlast.damageFormula)
+    }
 }
