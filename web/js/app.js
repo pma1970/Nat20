@@ -39,7 +39,9 @@ const state = {
   ui: {
     spellFilter: { query: '', level: null, bonus: false, reaction: false, ritual: false, conc: false },
     expandedSpellIds: new Set(),
+    featureFilter: { query: '', category: null },
     invFilter: 'ALL',
+    journalFilter: '',
     compendiumTab: 'SPELLS',
     expandedCompIds: new Set(),
     creatureHp: new Map(),
@@ -209,7 +211,7 @@ function render() {
       const inner = state.phoneTab === 'STATS' ? renderStatsSection(ch)
         : state.phoneTab === 'COMBAT' ? renderCombatSection(ch)
         : state.phoneTab === 'SPELLS' ? renderSpellsSection(ch, state.ui)
-        : state.phoneTab === 'FEATURES' ? renderFeaturesSection(ch)
+        : state.phoneTab === 'FEATURES' ? renderFeaturesSection(ch, state.ui)
         : renderInventorySection(ch, state.ui);
       mainContent = `<div class="scroll-pane">${inner}</div>`;
     }
@@ -225,12 +227,12 @@ function render() {
       mainContent = `
         <div class="two-col-grid">
           <div class="tabletop-col">${renderSpellsSection(ch, state.ui)}</div>
-          <div class="tabletop-col">${renderFeaturesSection(ch)}</div>
+          <div class="tabletop-col">${renderFeaturesSection(ch, state.ui)}</div>
         </div>`;
     } else if (state.tab === 'COMPENDIUM') {
       mainContent = renderCompendiumHub(ch, state.compendium, state.ui);
     } else if (state.tab === 'FEATURES') {
-      mainContent = `<div class="scroll-pane">${renderFeaturesSection(ch)}</div>`;
+      mainContent = `<div class="scroll-pane">${renderFeaturesSection(ch, state.ui)}</div>`;
     } else if (state.tab === 'INVENTORY') {
       mainContent = `<div class="scroll-pane">${renderInventorySection(ch, state.ui)}</div>`;
     } else if (state.tab === 'MAPS') {
@@ -277,7 +279,7 @@ function render() {
 
       <div class="workspace">
         <nav class="nav-rail" aria-label="Navigazione principale">
-          <button class="rail-vault-btn" data-action="open-vault" title="Archivio Personaggi">${icon('users', 20)}</button>
+          <button class="rail-vault-btn" data-action="open-vault" title="Archivio Personaggi"><img src="./assets/icon-192.png" alt="Nat20" style="width:28px;height:28px;border-radius:7px;display:block" /></button>
           ${railTabs.map(t => `
             <button class="rail-item ${state.tab === t.id ? 'active' : ''}" data-action="set-tab" data-tab="${t.id}">
               <span class="rail-pill">${icon(t.ico, 19)}</span>
@@ -354,13 +356,13 @@ document.addEventListener('click', (e) => {
     case 'open-delete-char': state.modal = { type: 'DELETE_CHAR', id: target.dataset.id }; render(); break;
     case 'open-dice': state.modal = { type: 'DICE' }; render(); break;
     case 'open-rest': state.modal = { type: 'REST' }; render(); break;
-    case 'open-edit-char': state.modal = { type: 'EDIT_CHAR', draftClasses: structuredClone(ch.classes || [{ className: 'Avventuriero', subclass: '', level: 1, hitDie: 8 }]) }; render(); break;
+    case 'open-edit-char': state.modal = { type: 'EDIT_CHAR', draftClasses: structuredClone(ch.classes || [{ className: 'Avventuriero', subclassName: '', level: 1, hitDie: 8 }]) }; render(); break;
     case 'open-edit-spellcasting': state.modal = { type: 'EDIT_SPELLCASTING' }; render(); break;
     case 'add-multiclass-row': {
       if (state.modal?.type === 'EDIT_CHAR') {
         const form = document.getElementById('modal-form');
         const current = readDraftClassesFromForm(form, state.modal.draftClasses);
-        state.modal.draftClasses = [...current, { className: 'Guerriero', subclass: '', level: 1, hitDie: 10 }];
+        state.modal.draftClasses = [...current, { className: 'Guerriero', subclassName: '', level: 1, hitDie: 10 }];
         render();
       }
       break;
@@ -633,8 +635,29 @@ document.addEventListener('click', (e) => {
     case 'set-conc':
       updateActiveChar(c => { c.combat.concentratingOn = target.dataset.name; return c; }, `Concentrazione: ${target.dataset.name}`);
       break;
+    case 'clear-conc':
+      updateActiveChar(c => { c.combat.concentratingOn = null; return c; }, 'Concentrazione terminata');
+      break;
+    case 'preset-temp-hp': {
+      const val = Math.max(0, parseInt(target.dataset.val, 10) || 0);
+      state.modal = null;
+      updateActiveChar(c => { c.combat.tempHp = val; return c; }, val > 0 ? `PF Temporanei: +${val}` : 'PF Temporanei azzerati');
+      break;
+    }
+    case 'preset-temp-max': {
+      const val = Math.max(0, parseInt(target.dataset.val, 10) || 0);
+      state.modal = null;
+      updateActiveChar(c => {
+        const prevBonus = c.combat.tempMaxHpBonus || 0;
+        c.combat.tempMaxHpBonus = val;
+        if (val > prevBonus) c.combat.currentHp = Math.min(c.combat.maxHp + val, (c.combat.currentHp || 0) + (val - prevBonus));
+        else c.combat.currentHp = Math.min(c.combat.maxHp + val, c.combat.currentHp || 0);
+        return c;
+      }, val > 0 ? `Bonus PF Max (Aid): +${val}` : 'Bonus PF Max azzerato');
+      break;
+    }
 
-    // Spell filters & expand
+    // Spell filters, prepared toggle & expand
     case 'toggle-expand-spell': {
       const id = target.dataset.id;
       state.ui.expandedSpellIds.has(id) ? state.ui.expandedSpellIds.delete(id) : state.ui.expandedSpellIds.add(id);
@@ -648,6 +671,40 @@ document.addEventListener('click', (e) => {
       break;
     case 'toggle-spell-filter':
       state.ui.spellFilter[target.dataset.key] = !state.ui.spellFilter[target.dataset.key];
+      if (target.dataset.key === 'bonus' && state.ui.spellFilter.bonus) state.ui.spellFilter.reaction = false;
+      if (target.dataset.key === 'reaction' && state.ui.spellFilter.reaction) state.ui.spellFilter.bonus = false;
+      render();
+      break;
+    case 'set-spell-level': {
+      const lvl = parseInt(target.dataset.level, 10);
+      state.ui.spellFilter.level = state.ui.spellFilter.level === lvl ? null : lvl;
+      render();
+      break;
+    }
+    case 'toggle-spell-prepared':
+      state.modal = { type: 'CONFIRM_TOGGLE_PREPARED', id: target.dataset.id };
+      render();
+      break;
+    case 'confirm-toggle-spell-prepared': {
+      const id = target.dataset.id;
+      state.modal = null;
+      updateActiveChar(c => {
+        if (c.spellcasting?.spells) {
+          c.spellcasting.spells = c.spellcasting.spells.map(sp => sp.id === id ? { ...sp, prepared: !sp.prepared } : sp);
+        }
+        return c;
+      }, 'Stato incantesimo aggiornato');
+      break;
+    }
+    case 'clear-feature-query': state.ui.featureFilter.query = ''; render(); break;
+    case 'set-feature-cat': {
+      const v = target.dataset.val || null;
+      state.ui.featureFilter.category = state.ui.featureFilter.category === v ? null : v;
+      render();
+      break;
+    }
+    case 'set-journal-filter':
+      state.ui.journalFilter = target.dataset.val || '';
       render();
       break;
 
@@ -837,6 +894,7 @@ document.addEventListener('input', (e) => {
   if (!k) return;
   const v = e.target.value;
   if (k === 'spell-query') state.ui.spellFilter.query = v;
+  else if (k === 'feature-query') state.ui.featureFilter.query = v;
   else if (k === 'comp-spell-query') state.ui.compSpell.query = v;
   else if (k === 'comp-creature-query') state.ui.compCreature.query = v;
   else if (k === 'comp-item-query') state.ui.compItem.query = v;
@@ -948,7 +1006,7 @@ document.addEventListener('submit', (e) => {
           if (cn) {
             newClasses.push({
               className: cn,
-              subclass: String(fd.get(`cls_sub_${i}`) || '').trim(),
+              subclassName: String(fd.get(`cls_sub_${i}`) || '').trim(),
               level: Math.max(1, Math.min(20, parseInt(fd.get(`cls_lvl_${i}`) || '1', 10))),
               hitDie: Math.max(4, Math.min(12, parseInt(fd.get(`cls_hd_${i}`) || '8', 10)))
             });
@@ -1072,9 +1130,11 @@ document.addEventListener('submit', (e) => {
       break;
     case 'save-journal': {
       const id = String(fd.get('id') || '');
-      const item = { id: id || uid(), type: fd.get('type'), title: String(fd.get('title')).trim(), content: String(fd.get('content') || '').trim(), dateLabel: new Date().toLocaleDateString('it-IT'), completed: false };
+      const cat = String(fd.get('category') || 'SESSION');
+      const dateStr = String(fd.get('dateLabel') || '').trim() || new Date().toLocaleDateString('it-IT');
+      const item = { id: id || uid(), category: cat, title: String(fd.get('title')).trim(), content: String(fd.get('content') || '').trim(), dateLabel: dateStr, completed: false };
       state.modal = null;
-      updateActiveChar(c => { c.journalEntries = id ? (c.journalEntries || []).map(x => x.id === id ? { ...x, ...item } : x) : [item, ...(c.journalEntries || [])]; return c; }, 'Voce diario salvata');
+      updateActiveChar(c => { c.journalEntries = id ? (c.journalEntries || []).map(x => x.id === id ? { ...x, ...item, completed: !!x.completed } : x) : [item, ...(c.journalEntries || [])]; return c; }, 'Voce diario salvata');
       break;
     }
     case 'add-map-pin': {
@@ -1207,7 +1267,7 @@ function readDraftClassesFromForm(form, fallback) {
   for (let i = 0; i < cnt; i++) {
     out.push({
       className: String(fd.get(`cls_name_${i}`) || ''),
-      subclass: String(fd.get(`cls_sub_${i}`) || ''),
+      subclassName: String(fd.get(`cls_sub_${i}`) || ''),
       level: Math.max(1, parseInt(fd.get(`cls_lvl_${i}`) || '1', 10)),
       hitDie: Math.max(4, parseInt(fd.get(`cls_hd_${i}`) || '8', 10))
     });

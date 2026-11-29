@@ -2,7 +2,7 @@
 
 Ecosistema **100% locale e offline** per gestire le schede personaggio di D&D 5e (**2014 + 2024 + Homebrew**) su **Android** (app nativa in Kotlin + Jetpack Compose Material 3) e su **iPhone, iPad, PC e Mac** (Web App / PWA offline su **[https://pma1970.github.io/Nat20/](https://pma1970.github.io/Nat20/)**), senza alcun server esterno.
 
-- **Ultima Release APK Android (`v1.2.2`)**: [Scarica da GitHub Releases](https://github.com/pma1970/Nat20/releases/latest)
+- **Ultima Release APK Android (`v1.2.3`)**: [Scarica da GitHub Releases](https://github.com/pma1970/Nat20/releases/latest)
 - **Web App / PWA (iOS, iPadOS, PC, Mac, Android)**: [https://pma1970.github.io/Nat20/](https://pma1970.github.io/Nat20/)
 
 ---
@@ -86,9 +86,9 @@ cd GrimoireDND
   ```
 
 ### 3. Pubblicare l'APK su GitHub Releases (per scaricarlo da smartphone/tablet)
-Gli `.apk` sono esclusi da Git (`.gitignore`) per non appesantire il repository. Con **GitHub CLI (`gh`)** la pubblicazione è automatica in un comando (es. per `v1.2.2`):
+Gli `.apk` sono esclusi da Git (`.gitignore`) per non appesantire il repository. Con **GitHub CLI (`gh`)** la pubblicazione è automatica in un comando (es. per `v1.2.3`):
 ```powershell
-gh release create v1.2.2 "Nat20-v1.2.2.apk" --repo pma1970/Nat20 --title "Nat20 v1.2.2" --latest
+gh release create v1.2.3 "Nat20-v1.2.3.apk" --repo pma1970/Nat20 --title "Nat20 v1.2.3" --latest
 ```
 Dal browser del tuo smartphone o tablet ti basterà aprire **[https://github.com/pma1970/Nat20/releases/latest](https://github.com/pma1970/Nat20/releases/latest)** per scaricare e installare l'APK con un tocco!
 

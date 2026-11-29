@@ -433,18 +433,30 @@ button { cursor: pointer; }
 .vital-val { font-size: 22px; font-weight: 800; line-height: 1.15; margin: 2px 0; }
 .vital-sub { font-size: 10.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* HP Bar */
+/* HP Bar & Quick Row */
 .hp-bar-track {
-  height: 8px;
+  height: 9px;
   border-radius: 999px;
   background: var(--surface-3);
   overflow: hidden;
-  margin: 8px 0;
+  margin: 8px 0 10px;
 }
 .hp-bar-fill {
   height: 100%;
   border-radius: 999px;
   transition: width 0.2s ease;
+}
+
+.hp-quick-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr 1.35fr;
+  gap: 6px;
+}
+.hp-quick-grid .btn {
+  padding: 6px 4px;
+  min-height: 34px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .temp-hp-strip {
@@ -454,9 +466,33 @@ button { cursor: pointer; }
   gap: 8px;
   padding: 8px 10px;
   border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  margin-top: 10px;
+  transition: background 0.15s, border-color 0.15s;
+}
+.temp-hp-strip.active {
   background: var(--cyan-dim);
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  margin-top: 8px;
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.death-saves-box {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 176, 65, 0.55);
+  background: var(--amber-dim);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.death-saves-box.dead {
+  border-color: rgba(236, 87, 102, 0.6);
+  background: var(--red-dim);
+}
+.death-saves-box.stabilized {
+  border-color: rgba(56, 201, 122, 0.6);
+  background: var(--green-dim);
 }
 
 /* Buttons & Chips */

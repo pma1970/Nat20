@@ -1,5 +1,5 @@
 // All Modals & Editors for Nat20 Web SPA
-export const APP_VERSION = '1.2.2';
+export const APP_VERSION = '1.2.3';
 import { icon } from './icons.js';
 import { esc } from './sections.js';
 import {
@@ -173,8 +173,22 @@ export function renderModal(state) {
             <div class="field"><label>PF Temporanei</label><input class="input" type="number" name="tempHp" min="0" value="${c.tempHp || 0}" /></div>
             <div class="field"><label>Bonus PF Max (es. Aid)</label><input class="input" type="number" name="tempMax" min="0" value="${c.tempMaxHpBonus || 0}" /></div>
           </div>
+          <div class="stack-sm">
+            <strong style="font-size:12px;color:var(--text-muted)">Scorciatoie PF Temp &amp; Aid</strong>
+            <div class="row-wrap">
+              <button class="btn sm" type="button" data-action="preset-temp-hp" data-val="15">+15 (Dark One's Blessing)</button>
+              <button class="btn sm" type="button" data-action="preset-temp-hp" data-val="25">+25 (Armor of Agathys 5°)</button>
+              ${(c.tempHp || 0) > 0 ? `<button class="btn red sm" type="button" data-action="preset-temp-hp" data-val="0">Azzera Temp</button>` : ''}
+            </div>
+            <div class="row-wrap">
+              <button class="btn sm" type="button" data-action="preset-temp-max" data-val="5">Aid 2° (+5 Max)</button>
+              <button class="btn sm" type="button" data-action="preset-temp-max" data-val="10">Aid 3° (+10 Max)</button>
+              <button class="btn sm" type="button" data-action="preset-temp-max" data-val="15">Aid 4° (+15 Max)</button>
+              ${(c.tempMaxHpBonus || 0) > 0 ? `<button class="btn red sm" type="button" data-action="preset-temp-max" data-val="0">Azzera Aid</button>` : ''}
+            </div>
+          </div>
         </form>`,
-        `<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Applica</button>`
+        `<button class="btn" type="button" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Applica</button>`
       );
     }
 
@@ -354,7 +368,7 @@ export function renderModal(state) {
             ${classes.map((cls, i) => `
               <div class="row" style="gap:6px;align-items:flex-end">
                 <div class="field" style="flex:1.2"><label>Classe ${i + 1}</label><input class="input" name="cls_name_${i}" value="${esc(cls.className)}" required /></div>
-                <div class="field" style="flex:1.2"><label>Sottoclasse</label><input class="input" name="cls_sub_${i}" value="${esc(cls.subclass || '')}" /></div>
+                <div class="field" style="flex:1.2"><label>Sottoclasse</label><input class="input" name="cls_sub_${i}" value="${esc(cls.subclassName || cls.subclass || '')}" /></div>
                 <div class="field" style="width:62px"><label>Liv.</label><input class="input" type="number" name="cls_lvl_${i}" min="1" max="20" value="${cls.level}" /></div>
                 <div class="field" style="width:62px"><label>DV</label><input class="input" type="number" name="cls_hd_${i}" min="4" max="12" step="2" value="${cls.hitDie || 8}" /></div>
                 ${classes.length > 1 ? `<button class="icon-btn sm danger" type="button" data-action="remove-multiclass-row" data-idx="${i}" title="Rimuovi classe">${icon('close', 15)}</button>` : ''}
@@ -522,22 +536,38 @@ export function renderModal(state) {
       );
 
     case 'EDIT_JOURNAL': {
-      const j = m.item || { id: '', type: 'SESSION', title: '', content: '' };
+      const j = m.item || { id: '', category: 'SESSION', title: '', dateLabel: '', content: '' };
+      const jCat = j.category || j.type || 'SESSION';
       return modalShell(
         j.id ? 'Modifica Voce Diario' : 'Nuova Voce Diario',
         `<form id="modal-form" data-submit="save-journal" class="stack">
           <input type="hidden" name="id" value="${esc(j.id)}" />
-          <div class="field"><label>Tipo</label>
-            <select class="select" name="type">
-              <option value="SESSION" ${j.type === 'SESSION' ? 'selected' : ''}>Sessione</option>
-              <option value="NPC" ${j.type === 'NPC' ? 'selected' : ''}>PNG (Personaggio)</option>
-              <option value="QUEST" ${j.type === 'QUEST' ? 'selected' : ''}>Missione</option>
-            </select>
+          <div class="form-grid-2">
+            <div class="field"><label>Categoria</label>
+              <select class="select" name="category">
+                <option value="SESSION" ${jCat === 'SESSION' ? 'selected' : ''}>Sessione</option>
+                <option value="NPC" ${jCat === 'NPC' ? 'selected' : ''}>PNG (Personaggio)</option>
+                <option value="QUEST" ${jCat === 'QUEST' ? 'selected' : ''}>Missione</option>
+              </select>
+            </div>
+            <div class="field"><label>Data / Etichetta</label><input class="input" name="dateLabel" value="${esc(j.dateLabel || '')}" placeholder="Es. Sessione 14" /></div>
           </div>
           <div class="field"><label>Titolo</label><input class="input" name="title" required value="${esc(j.title)}" /></div>
           <div class="field"><label>Contenuto</label><textarea class="textarea" name="content">${esc(j.content || '')}</textarea></div>
         </form>`,
-        `${j.id ? `<button class="btn red" data-action="delete-journal" data-id="${esc(j.id)}">Elimina</button>` : ''}<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+        `${j.id ? `<button class="btn red" type="button" data-action="delete-journal" data-id="${esc(j.id)}">Elimina</button>` : ''}<button class="btn" type="button" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva</button>`
+      );
+    }
+
+    case 'CONFIRM_TOGGLE_PREPARED': {
+      const sp = (ch.spellcasting?.spells || []).find(x => x.id === m.id);
+      if (!sp) return '';
+      return modalShell(
+        sp.prepared ? 'Rimuovi dai Preparati' : 'Prepara Incantesimo',
+        `<p style="margin:0">${sp.prepared
+          ? `Vuoi rimuovere <strong>${esc(sp.name)}</strong> dagli incantesimi preparati?`
+          : `Vuoi segnare <strong>${esc(sp.name)}</strong> come preparato?`}</p>`,
+        `<button class="btn" type="button" data-action="close-modal">Annulla</button><button class="btn primary" type="button" data-action="confirm-toggle-spell-prepared" data-id="${esc(sp.id)}">Conferma</button>`
       );
     }
 
@@ -667,9 +697,10 @@ export function renderPrintSheet(ch) {
   const p = ch.profile || {};
   const nowStr = new Date().toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 
-  const classesDetailed = (ch.classes || []).map(cl =>
-    `${cl.className} ${cl.level}${cl.subclassName ? ` (${cl.subclassName})` : ''} [d${cl.hitDie || 8}]`
-  ).join(' / ');
+  const classesDetailed = (ch.classes || []).map(cl => {
+    const sub = cl.subclassName || cl.subclass || '';
+    return `${cl.className} ${cl.level}${sub ? ` (${sub})` : ''} [d${cl.hitDie || 8}]`;
+  }).join(' / ');
   const metaLine = [
     ch.background ? `Background: ${ch.background}` : '',
     ch.alignment ? `Allineamento: ${ch.alignment}` : '',

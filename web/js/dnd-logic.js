@@ -134,7 +134,8 @@ export function effectiveArmorClass(ch) {
 
 export function classSummary(ch) {
   return (ch.classes || []).map(c => {
-    const sub = c.subclass ? ` (${c.subclass})` : '';
+    const subVal = c.subclassName || c.subclass || '';
+    const sub = subVal ? ` (${subVal})` : '';
     return `${c.className} ${c.level}${sub}`;
   }).join(' / ');
 }
@@ -178,7 +179,7 @@ export function hasConcentrationAdvantage(ch) {
 export function isWarlockFiend(ch) {
   return (ch.classes || []).some(c => {
     const cn = (c.className || '').toLowerCase();
-    const sc = (c.subclass || '').toLowerCase();
+    const sc = (c.subclassName || c.subclass || '').toLowerCase();
     return cn.includes('warlock') && (sc.includes('immondo') || sc.includes('fiend'));
   });
 }
@@ -191,7 +192,7 @@ export function isSorcerer(ch) {
 }
 
 export function isClockworkSoul(ch) {
-  return (ch.classes || []).some(c => (c.subclass || '').toLowerCase().includes('clockwork'));
+  return (ch.classes || []).some(c => (c.subclassName || c.subclass || '').toLowerCase().includes('clockwork'));
 }
 
 export function darkOnesBlessingTempHp(ch) {
@@ -514,7 +515,7 @@ export function createCharacterFromTemplate({ name, species, templateId, ruleset
     size: 'Media',
     ruleset,
     accent: tpl.accent,
-    classes: [{ className: tpl.cls, subclass: '', level: 1, hitDie: tpl.hitDie }],
+    classes: [{ className: tpl.cls, subclassName: '', level: 1, hitDie: tpl.hitDie }],
     experienceText: 'Traguardi',
     proficiencyBonusOverride: null,
     heroicInspiration: false,
