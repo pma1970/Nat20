@@ -40,14 +40,36 @@ data class BuiltInMapSpec(
 )
 
 object SeedMaps {
+    const val KEY_FAERUN_ILLUSTRATED = "forgotten_realms_faerun_illustrated"
     const val KEY_SWORD_COAST = "forgotten_realms_sword_coast"
     const val KEY_FAERUN = "forgotten_realms_faerun"
 
+    fun assetPathFor(key: String?): String? = when (key) {
+        KEY_FAERUN_ILLUSTRATED -> "maps/faerun_5e.jpg"
+        else -> null
+    }
+
     fun defaultMaps(): List<WorldMapEntry> = listOf(
+        WorldMapEntry(
+            id = "map-fr-faerun-hd",
+            name = "Faerûn HD (Illustrata)",
+            regionSubtitle = "Forgotten Realms • Mappa Illustrata del Continente",
+            builtInKey = KEY_FAERUN_ILLUSTRATED,
+            pins = listOf(
+                MapPin(
+                    id = "pin-party-faerun-hd",
+                    title = "Gruppo (Waterdeep)",
+                    note = "Pizzica o fai doppio tap per ingrandire fino al 1200%. Tieni premuto ovunque per spostare qui il gruppo o aggiungere un pin.",
+                    normX = 0.453f,
+                    normY = 0.372f,
+                    isPartyLocation = true
+                )
+            )
+        ),
         WorldMapEntry(
             id = "map-fr-sword-coast",
             name = "Costa della Spada",
-            regionSubtitle = "Forgotten Realms • Nord-Ovest del Faerûn",
+            regionSubtitle = "Forgotten Realms • Atlante Interattivo",
             builtInKey = KEY_SWORD_COAST,
             pins = listOf(
                 MapPin(
@@ -62,7 +84,7 @@ object SeedMaps {
         ),
         WorldMapEntry(
             id = "map-fr-faerun",
-            name = "Faerûn (Forgotten Realms)",
+            name = "Faerûn (Atlante)",
             regionSubtitle = "Mappa Continentale • Regioni Principali",
             builtInKey = KEY_FAERUN,
             pins = listOf(
@@ -83,6 +105,31 @@ object SeedMaps {
         KEY_FAERUN -> faerunSpec
         else -> null
     }
+
+    fun searchableLandmarksFor(key: String?): List<MapLandmark> = when (key) {
+        KEY_FAERUN_ILLUSTRATED -> faerunIllustratedLandmarks
+        KEY_SWORD_COAST -> swordCoastSpec.landmarks
+        KEY_FAERUN -> faerunSpec.landmarks
+        else -> emptyList()
+    }
+
+    private val faerunIllustratedLandmarks = listOf(
+        MapLandmark("hd-icewind", "Icewind Dale", "Estremo Nord", "Tundra ghiacciata a nord della Spina del Mondo.", 0.351f, 0.048f, LandmarkKind.REGION),
+        MapLandmark("hd-luskan", "Luskan", "Città delle Vele", "Porto del Nord alla foce del fiume Mirar.", 0.382f, 0.135f, LandmarkKind.CITY),
+        MapLandmark("hd-neverwinter", "Neverwinter", "Gioiello del Nord", "Città portuale costiera ai piedi del Bosco di Neverwinter.", 0.398f, 0.204f, LandmarkKind.METROPOLIS),
+        MapLandmark("hd-silverymoon", "Silverymoon", "Marche d'Argento", "Splendida città della magia nel Nord.", 0.542f, 0.145f, LandmarkKind.METROPOLIS),
+        MapLandmark("hd-waterdeep", "Waterdeep", "Città degli Splendori", "La grande metropoli della Costa della Spada.", 0.453f, 0.372f, LandmarkKind.METROPOLIS),
+        MapLandmark("hd-highmoor", "The High Moor", "Brughiera Alta", "Vasto altopiano nebbioso a sud-est di Waterdeep.", 0.565f, 0.452f, LandmarkKind.REGION),
+        MapLandmark("hd-baldurs", "Baldur's Gate", "Porta di Baldur", "Potente città portuale sul fiume Chionthar.", 0.515f, 0.646f, LandmarkKind.METROPOLIS),
+        MapLandmark("hd-elturel", "Elturel (Elturgard)", "Valle del Chionthar", "Capitale di Elturgard a est di Baldur's Gate.", 0.592f, 0.648f, LandmarkKind.CITY),
+        MapLandmark("hd-candlekeep", "Candlekeep", "Fortezza-Biblioteca", "La più grande biblioteca del Faerûn sulla costa.", 0.507f, 0.720f, LandmarkKind.LANDMARK),
+        MapLandmark("hd-moonshae", "Moonshae Isles", "Arcipelago Occidentale", "Isole selvagge nel Mare delle Spade.", 0.312f, 0.580f, LandmarkKind.REGION),
+        MapLandmark("hd-anauroch", "Anauroch", "Grande Deserto", "Sconfinato deserto a est dell'Alta Foresta.", 0.755f, 0.405f, LandmarkKind.REGION),
+        MapLandmark("hd-cormyr", "Cormyr", "Regno della Foresta", "Potente regno a sud del deserto e delle Storm Horns.", 0.808f, 0.640f, LandmarkKind.CITY),
+        MapLandmark("hd-dalelands", "The Dalelands", "Le Valli", "Regione delle valli libere intorno a Cormanthor.", 0.885f, 0.562f, LandmarkKind.REGION),
+        MapLandmark("hd-sembia", "Sembia", "Nazione Mercantile", "Ricca nazione sulla costa del Mare delle Stelle Cadute.", 0.922f, 0.640f, LandmarkKind.CITY),
+        MapLandmark("hd-amn", "Amn", "Terre d'Intrigo", "Potenza commerciale a sud della Costa della Spada.", 0.600f, 0.838f, LandmarkKind.CITY)
+    )
 
     // Faithful stylized cartography of the Sword Coast (West = Sea of Swords, East = Inland)
     private val swordCoastSpec = BuiltInMapSpec(

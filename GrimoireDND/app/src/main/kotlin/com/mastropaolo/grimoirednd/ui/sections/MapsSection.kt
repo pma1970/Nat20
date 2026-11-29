@@ -1,10 +1,10 @@
 package com.mastropaolo.grimoirednd.ui.sections
 
+import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -27,14 +27,15 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,14 +83,20 @@ fun MapsSectionContent(
     var showDeleteMapConfirm by remember { mutableStateOf(false) }
     var showLocationsDialog by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
     val builtInSpec = remember(currentMap?.builtInKey) { SeedMaps.specFor(currentMap?.builtInKey) }
-    val customBitmap: ImageBitmap? = remember(currentMap?.localImagePath) {
-        loadScaledBitmap(currentMap?.localImagePath)
+    val assetPath = remember(currentMap?.builtInKey) { SeedMaps.assetPathFor(currentMap?.builtInKey) }
+    val mapBitmap: ImageBitmap? = remember(assetPath, currentMap?.localImagePath) {
+        when {
+            assetPath != null -> loadAssetBitmap(context, assetPath)
+            !currentMap?.localImagePath.isNullOrBlank() -> loadScaledBitmap(currentMap?.localImagePath)
+            else -> null
+        }
     }
 
     val contentAspect = when {
         builtInSpec != null -> builtInSpec.aspectRatio
-        customBitmap != null && customBitmap.height > 0 -> customBitmap.width.toFloat() / customBitmap.height.toFloat()
+        mapBitmap != null && mapBitmap.height > 0 -> mapBitmap.width.toFloat() / mapBitmap.height.toFloat()
         else -> 1.33f
     }
 
@@ -98,12 +105,17 @@ fun MapsSectionContent(
         computeBaseRect(viewportSize, contentAspect)
     }
 
+    val latestBaseRect by rememberUpdatedState(baseRect)
+    val latestViewportSize by rememberUpdatedState(viewportSize)
+
     fun clampOffset(raw: Offset, targetScale: Float): Offset {
-        if (viewportSize.width == 0 || viewportSize.height == 0) return Offset.Zero
-        val scaledW = baseRect.width * targetScale
-        val scaledH = baseRect.height * targetScale
-        val maxX = ((scaledW - viewportSize.width) / 2f).coerceAtLeast(0f) + viewportSize.width * 0.25f
-        val maxY = ((scaledH - viewportSize.height) / 2f).coerceAtLeast(0f) + viewportSize.height * 0.25f
+        val vp = latestViewportSize
+        val rect = latestBaseRect
+        if (vp.width == 0 || vp.height == 0) return Offset.Zero
+        val scaledW = rect.width * targetScale
+        val scaledH = rect.height * targetScale
+        val maxX = ((scaledW - vp.width) / 2f).coerceAtLeast(0f) + vp.width * 0.25f
+        val maxY = ((scaledH - vp.height) / 2f).coerceAtLeast(0f) + vp.height * 0.25f
         return if (targetScale <= 1.01f) {
             Offset.Zero
         } else {
@@ -112,10 +124,12 @@ fun MapsSectionContent(
     }
 
     fun normToScreen(nx: Float, ny: Float): Offset {
-        val baseX = baseRect.left + nx * baseRect.width
-        val baseY = baseRect.top + ny * baseRect.height
-        val cx = viewportSize.width / 2f
-        val cy = viewportSize.height / 2f
+        val vp = latestViewportSize
+        val rect = latestBaseRect
+        val baseX = rect.left + nx * rect.width
+        val baseY = rect.top + ny * rect.height
+        val cx = vp.width / 2f
+        val cy = vp.height / 2f
         return Offset(
             x = cx + (baseX - cx) * scale + offset.x,
             y = cy + (baseY - cy) * scale + offset.y
@@ -123,23 +137,27 @@ fun MapsSectionContent(
     }
 
     fun screenToNorm(screenPos: Offset): Pair<Float, Float>? {
-        if (baseRect.width <= 1f || baseRect.height <= 1f) return null
-        val cx = viewportSize.width / 2f
-        val cy = viewportSize.height / 2f
+        val vp = latestViewportSize
+        val rect = latestBaseRect
+        if (rect.width <= 1f || rect.height <= 1f) return null
+        val cx = vp.width / 2f
+        val cy = vp.height / 2f
         val baseX = cx + (screenPos.x - cx - offset.x) / scale
         val baseY = cy + (screenPos.y - cy - offset.y) / scale
-        val nx = (baseX - baseRect.left) / baseRect.width
-        val ny = (baseY - baseRect.top) / baseRect.height
+        val nx = (baseX - rect.left) / rect.width
+        val ny = (baseY - rect.top) / rect.height
         if (nx !in 0f..1f || ny !in 0f..1f) return null
         return nx to ny
     }
 
-    fun focusOn(nx: Float, ny: Float, targetScale: Float = 2.6f) {
-        val clampedScale = targetScale.coerceIn(1f, 8f)
-        val cx = viewportSize.width / 2f
-        val cy = viewportSize.height / 2f
-        val baseX = baseRect.left + nx * baseRect.width
-        val baseY = baseRect.top + ny * baseRect.height
+    fun focusOn(nx: Float, ny: Float, targetScale: Float = 3.2f) {
+        val vp = latestViewportSize
+        val rect = latestBaseRect
+        val clampedScale = targetScale.coerceIn(1f, 12f)
+        val cx = vp.width / 2f
+        val cy = vp.height / 2f
+        val baseX = rect.left + nx * rect.width
+        val baseY = rect.top + ny * rect.height
         val targetOffset = Offset(
             x = -(baseX - cx) * clampedScale,
             y = -(baseY - cy) * clampedScale
@@ -251,11 +269,12 @@ fun MapsSectionContent(
                     .fillMaxSize()
                     .clipToBounds()
                     .onSizeChanged { viewportSize = it }
-                    .pointerInput(currentMap.id, baseRect) {
+                    .pointerInput(currentMap.id) {
                         detectTransformGestures { centroid, pan, zoom, _ ->
-                            val newScale = (scale * zoom).coerceIn(1f, 8f)
-                            val cx = viewportSize.width / 2f
-                            val cy = viewportSize.height / 2f
+                            val vp = latestViewportSize
+                            val newScale = (scale * zoom).coerceIn(1f, 12f)
+                            val cx = vp.width / 2f
+                            val cy = vp.height / 2f
                             val scaleRatio = if (scale > 0f) newScale / scale else 1f
                             val focalAdjusted = Offset(
                                 x = offset.x * scaleRatio + (centroid.x - cx) * (1f - scaleRatio) + pan.x,
@@ -265,14 +284,14 @@ fun MapsSectionContent(
                             offset = clampOffset(focalAdjusted, newScale)
                         }
                     }
-                    .pointerInput(currentMap.id, baseRect, scale, offset) {
+                    .pointerInput(currentMap.id) {
                         detectTapGestures(
                             onDoubleTap = { tapPos ->
                                 if (scale > 1.4f) {
                                     scale = 1f
                                     offset = Offset.Zero
                                 } else {
-                                    screenToNorm(tapPos)?.let { (nx, ny) -> focusOn(nx, ny, 2.8f) }
+                                    screenToNorm(tapPos)?.let { (nx, ny) -> focusOn(nx, ny, 3.2f) }
                                 }
                             },
                             onLongPress = { tapPos ->
@@ -284,7 +303,7 @@ fun MapsSectionContent(
                         )
                     }
             ) {
-                // 1. Base Map Layer (Vector Forgotten Realms OR Imported Bitmap)
+                // 1. Base Map Layer (Vector Forgotten Realms OR High-Res Bitmap drawn via Canvas without parent-size clamping!)
                 if (builtInSpec != null) {
                     BuiltInAtlasCanvas(
                         spec = builtInSpec,
@@ -295,22 +314,20 @@ fun MapsSectionContent(
                         offset = offset,
                         modifier = Modifier.fillMaxSize()
                     )
-                } else if (customBitmap != null) {
-                    val density = LocalDensity.current
-                    val scaledW = baseRect.width * scale
-                    val scaledH = baseRect.height * scale
-                    val topLeft = normToScreen(0f, 0f)
-                    Image(
-                        bitmap = customBitmap,
-                        contentDescription = currentMap.name,
-                        contentScale = ContentScale.FillBounds,
-                        modifier = Modifier
-                            .offset { IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()) }
-                            .size(
-                                width = with(density) { scaledW.toDp() },
-                                height = with(density) { scaledH.toDp() }
+                } else if (mapBitmap != null) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        if (baseRect.width > 1f && baseRect.height > 1f) {
+                            val topLeft = normToScreen(0f, 0f)
+                            val scaledW = (baseRect.width * scale).roundToInt().coerceAtLeast(1)
+                            val scaledH = (baseRect.height * scale).roundToInt().coerceAtLeast(1)
+                            drawImage(
+                                image = mapBitmap,
+                                dstOffset = IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()),
+                                dstSize = IntSize(scaledW, scaledH),
+                                filterQuality = FilterQuality.High
                             )
-                    )
+                        }
+                    }
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
@@ -386,7 +403,7 @@ fun MapsSectionContent(
                     }
                     SmallFloatingActionButton(
                         onClick = {
-                            val next = (scale * 1.45f).coerceAtMost(8f)
+                            val next = (scale * 1.5f).coerceAtMost(12f)
                             val ratio = next / scale
                             scale = next
                             offset = clampOffset(offset * ratio, next)
@@ -397,7 +414,7 @@ fun MapsSectionContent(
                     }
                     SmallFloatingActionButton(
                         onClick = {
-                            val next = (scale / 1.45f).coerceAtLeast(1f)
+                            val next = (scale / 1.5f).coerceAtLeast(1f)
                             val ratio = next / scale
                             scale = next
                             offset = clampOffset(offset * ratio, next)
@@ -543,14 +560,15 @@ fun MapsSectionContent(
             MapLocationsSearchDialog(
                 mapName = nonNullMap.name,
                 pins = nonNullMap.pins,
-                landmarks = builtInSpec?.landmarks.orEmpty(),
+                landmarks = SeedMaps.searchableLandmarksFor(nonNullMap.builtInKey),
                 onJumpToPin = { pin ->
-                    focusOn(pin.normX, pin.normY, maxOf(scale, 2.8f))
+                    focusOn(pin.normX, pin.normY, maxOf(scale, 3.5f))
                     selection = MapSelection.Pin(pin)
                     showLocationsDialog = false
                 },
                 onJumpToLandmark = { lm ->
-                    focusOn(lm.normX, lm.normY, maxOf(scale, 2.8f))
+                    val targetZoom = if (nonNullMap.builtInKey == SeedMaps.KEY_FAERUN_ILLUSTRATED) 4.2f else 2.8f
+                    focusOn(lm.normX, lm.normY, maxOf(scale, targetZoom))
                     selection = MapSelection.Landmark(lm)
                     showLocationsDialog = false
                 },
@@ -1020,6 +1038,20 @@ private fun AddMapPinDialog(
     )
 }
 
+private fun loadAssetBitmap(context: Context, assetPath: String): ImageBitmap? {
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, bounds) }
+        val maxDim = 4096
+        var sample = 1
+        while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        context.assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, opts)?.asImageBitmap() }
+    }.getOrNull()
+}
+
 private fun loadScaledBitmap(path: String?): ImageBitmap? {
     if (path.isNullOrBlank()) return null
     val file = File(path)
@@ -1027,7 +1059,7 @@ private fun loadScaledBitmap(path: String?): ImageBitmap? {
     return runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
-        val maxDim = 2560
+        val maxDim = 4096
         var sample = 1
         while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) {
             sample *= 2

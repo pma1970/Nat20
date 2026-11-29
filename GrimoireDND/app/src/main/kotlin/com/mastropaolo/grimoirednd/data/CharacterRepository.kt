@@ -229,7 +229,16 @@ class CharacterRepository(private val context: Context) {
                 inventory = char.inventory.copy(items = updatedItems)
             )
         }
-        val ensuredMaps = if (vault.maps.isEmpty()) SeedMaps.defaultMaps() else vault.maps
+        val seedMaps = SeedMaps.defaultMaps()
+        val existingMapIds = vault.maps.map { it.id }.toSet()
+        val missingSeedMaps = seedMaps.filterNot { it.id in existingMapIds }
+        val ensuredMaps = if (vault.maps.isEmpty()) {
+            seedMaps
+        } else if (missingSeedMaps.isNotEmpty()) {
+            missingSeedMaps + vault.maps
+        } else {
+            vault.maps
+        }
         val ensuredActiveMapId = vault.activeMapId ?: ensuredMaps.firstOrNull()?.id
         return vault.copy(
             version = maxOf(vault.version, currentVersion),
