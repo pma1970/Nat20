@@ -28,6 +28,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mastropaolo.grimoirednd.data.ClassOptionEntry
+import com.mastropaolo.grimoirednd.data.CompendiumItem
 import com.mastropaolo.grimoirednd.data.CompendiumSpell
 import com.mastropaolo.grimoirednd.data.SeedCharacters
 import com.mastropaolo.grimoirednd.model.*
@@ -247,6 +249,9 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
             onRenameMap = viewModel::renameMap,
             onDeleteCustomMap = viewModel::deleteCustomMap,
             onAddCompendiumSpell = viewModel::addCompendiumSpellToActiveCharacter,
+            onAddCompendiumItem = viewModel::addCompendiumItemToInventory,
+            onAddCompendiumWeapon = viewModel::addCompendiumWeaponToAttacks,
+            onAddClassOption = viewModel::addClassOptionToFeatures,
             onTriggerImportCompendium = {
                 importCompendiumLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
             }
@@ -339,6 +344,9 @@ fun GrimoireMainScreen(
     onRenameMap: (String, String, String) -> Unit,
     onDeleteCustomMap: (String) -> Unit,
     onAddCompendiumSpell: (CompendiumSpell) -> Unit,
+    onAddCompendiumItem: (CompendiumItem) -> Unit,
+    onAddCompendiumWeapon: (CompendiumItem) -> Unit,
+    onAddClassOption: (ClassOptionEntry) -> Unit,
     onTriggerImportCompendium: () -> Unit
 ) {
     var phoneTab by remember { mutableStateOf(PhoneTab.COMBAT) }
@@ -729,13 +737,19 @@ fun GrimoireMainScreen(
                                     }
                                 }
                                 TabletTab.COMPENDIUM -> {
-                                    SpellCompendiumSectionContent(
+                                    CompendiumHubSectionContent(
                                         spells = state.compendiumSpells,
+                                        creatures = state.compendiumCreatures,
+                                        items = state.compendiumItems,
                                         isLoading = state.isCompendiumLoading,
                                         activeCharacter = character,
                                         onAddSpellToCharacter = onAddCompendiumSpell,
+                                        onAddItemToInventory = onAddCompendiumItem,
+                                        onAddWeaponToAttacks = onAddCompendiumWeapon,
+                                        onAddClassOptionToFeatures = onAddClassOption,
+                                        onToggleCondition = onToggleCondition,
                                         onRollFormula = onRollFormula,
-                                        onRollSpellAttack = onRollD20,
+                                        onRollD20 = onRollD20,
                                         onTriggerImportCompendiumJson = onTriggerImportCompendium,
                                         modifier = Modifier.padding(16.dp)
                                     )
@@ -804,13 +818,19 @@ fun GrimoireMainScreen(
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 } else if (phoneOverlay == PhoneOverlay.COMPENDIUM) {
-                    SpellCompendiumSectionContent(
+                    CompendiumHubSectionContent(
                         spells = state.compendiumSpells,
+                        creatures = state.compendiumCreatures,
+                        items = state.compendiumItems,
                         isLoading = state.isCompendiumLoading,
                         activeCharacter = character,
                         onAddSpellToCharacter = onAddCompendiumSpell,
+                        onAddItemToInventory = onAddCompendiumItem,
+                        onAddWeaponToAttacks = onAddCompendiumWeapon,
+                        onAddClassOptionToFeatures = onAddClassOption,
+                        onToggleCondition = onToggleCondition,
                         onRollFormula = onRollFormula,
-                        onRollSpellAttack = onRollD20,
+                        onRollD20 = onRollD20,
                         onTriggerImportCompendiumJson = onTriggerImportCompendium,
                         modifier = Modifier
                             .weight(1f)
@@ -1344,7 +1364,8 @@ fun GrimoirePhonePreview() {
             onSelectMap = {}, onSetPartyLocation = { _, _, _, _ -> },
             onAddMapPin = { _, _, _, _, _, _ -> }, onDeleteMapPin = { _, _ -> },
             onTriggerImportMap = {}, onRenameMap = { _, _, _ -> }, onDeleteCustomMap = {},
-            onAddCompendiumSpell = {}, onTriggerImportCompendium = {}
+            onAddCompendiumSpell = {}, onAddCompendiumItem = {}, onAddCompendiumWeapon = {},
+            onAddClassOption = {}, onTriggerImportCompendium = {}
         )
     }
 }
@@ -1381,7 +1402,8 @@ fun GrimoireTabletPreview() {
             onSelectMap = {}, onSetPartyLocation = { _, _, _, _ -> },
             onAddMapPin = { _, _, _, _, _, _ -> }, onDeleteMapPin = { _, _ -> },
             onTriggerImportMap = {}, onRenameMap = { _, _, _ -> }, onDeleteCustomMap = {},
-            onAddCompendiumSpell = {}, onTriggerImportCompendium = {}
+            onAddCompendiumSpell = {}, onAddCompendiumItem = {}, onAddCompendiumWeapon = {},
+            onAddClassOption = {}, onTriggerImportCompendium = {}
         )
     }
 }

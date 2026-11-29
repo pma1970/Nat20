@@ -5,6 +5,10 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mastropaolo.grimoirednd.data.CharacterRepository
+import com.mastropaolo.grimoirednd.data.ClassOptionEntry
+import com.mastropaolo.grimoirednd.data.CompendiumCreature
+import com.mastropaolo.grimoirednd.data.CompendiumExtrasRepository
+import com.mastropaolo.grimoirednd.data.CompendiumItem
 import com.mastropaolo.grimoirednd.data.CompendiumSpell
 import com.mastropaolo.grimoirednd.data.SeedCharacters
 import com.mastropaolo.grimoirednd.data.SpellCompendiumRepository
@@ -27,6 +31,8 @@ data class GrimoireUiState(
     val isLoaded: Boolean = false,
     val vault: GrimoireVault = GrimoireVault(),
     val compendiumSpells: List<CompendiumSpell> = emptyList(),
+    val compendiumCreatures: List<CompendiumCreature> = emptyList(),
+    val compendiumItems: List<CompendiumItem> = emptyList(),
     val isCompendiumLoading: Boolean = true,
     val rollHistory: List<DiceRollResult> = emptyList(),
     val rollMode: RollMode = RollMode.NORMAL,
@@ -46,6 +52,7 @@ data class GrimoireUiState(
 class GrimoireViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = CharacterRepository(application.applicationContext)
     private val compendiumRepository = SpellCompendiumRepository(application.applicationContext)
+    private val compendiumExtrasRepository = CompendiumExtrasRepository(application.applicationContext)
 
     private val _uiState = MutableStateFlow(GrimoireUiState())
     val uiState: StateFlow<GrimoireUiState> = _uiState.asStateFlow()
@@ -62,9 +69,13 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
         }
         viewModelScope.launch {
             val spells = compendiumRepository.loadAllSpells()
+            val creatures = compendiumExtrasRepository.loadCreatures()
+            val items = compendiumExtrasRepository.loadItems()
             _uiState.update {
                 it.copy(
                     compendiumSpells = spells,
+                    compendiumCreatures = creatures,
+                    compendiumItems = items,
                     isCompendiumLoading = false
                 )
             }
@@ -836,6 +847,46 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
                         )
                     }
                 }
+        }
+    }
+
+    fun addCompendiumItemToInventory(item: CompendiumItem) {
+        val active = _uiState.value.activeCharacter ?: return
+        updateActiveCharacter("Aggiunto ${item.name} allo Zaino di ${active.name}") { ch ->
+            val existing = ch.inventory.items.find { it.name.trim().equals(item.name.trim(), ignoreCase = true) }
+            val updatedItems = if (existing != null) {
+                ch.inventory.items.map {
+                    if (it.id == existing.id) it.copy(quantity = it.quantity + 1) else it
+                }
+            } else {
+                ch.inventory.items + item.toInventoryItem()
+            }
+            ch.copy(inventory = ch.inventory.copy(items = updatedItems))
+        }
+    }
+
+    fun addCompendiumWeaponToAttacks(item: CompendiumItem) {
+        val active = _uiState.value.activeCharacter ?: return
+        val newAttack = item.toAttackAction(active)
+        updateActiveCharacter("Aggiunto attacco ${item.name} a ${active.name}") { ch ->
+            ch.copy(attacks = ch.attacks + newAttack)
+        }
+    }
+
+    fun addClassOptionToFeatures(option: ClassOptionEntry) {
+        val active = _uiState.value.activeCharacter ?: return
+        val alreadyExists = active.features.any {
+            it.name.trim().equals(option.name.trim(), ignoreCase = true)
+        }
+        if (alreadyExists) {
+            _uiState.update {
+                it.copy(statusMessage = "${option.name} è già nei Tratti di ${active.name}")
+            }
+            return
+        }
+        val feat = option.toFeatureTrait()
+        updateActiveCharacter("Aggiunto ${option.name} ai Tratti di ${active.name}") { ch ->
+            ch.copy(features = ch.features + feat)
         }
     }
 

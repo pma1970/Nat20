@@ -268,4 +268,53 @@ class GrimoireLogicTest {
         assertEquals("+9", xamBlast.saveOrAttack)
         assertEquals("1d10", xamBlast.damageFormula)
     }
+
+    @Test
+    fun compendiumExtras_creaturesItemsRulesAndOptionsWorkCorrectly() {
+        val creaturesFile = java.io.File("src/main/assets/compendium/srd_5e_creatures.json")
+        assertTrue(creaturesFile.exists())
+        val creatures = com.mastropaolo.grimoirednd.data.CompendiumExtrasRepository
+            .parseCreaturesJson(creaturesFile.readText(Charsets.UTF_8))
+            .getOrThrow()
+        assertTrue("Expected 330+ creatures, got ${creatures.size}", creatures.size >= 330)
+
+        val bear = creatures.first { it.name == "Brown Bear" }
+        assertTrue("Forma Selvatica" in bear.tags)
+        assertEquals(1.0, bear.cr, 0.001)
+        assertFalse(bear.canFly)
+        assertTrue(bear.actions.any { it.name == "Bite" && it.attackBonus == 5 })
+
+        val owl = creatures.first { it.name == "Owl" }
+        assertTrue("Famiglio" in owl.tags)
+        assertTrue(owl.canFly)
+
+        assertTrue(creatures.any { it.id == "sheet-construct-spirit" && "Evocazione" in it.tags })
+        assertTrue(creatures.any { it.name == "Skeleton" && "Evocazione" in it.tags })
+
+        val itemsFile = java.io.File("src/main/assets/compendium/srd_5e_items.json")
+        assertTrue(itemsFile.exists())
+        val items = com.mastropaolo.grimoirednd.data.CompendiumExtrasRepository
+            .parseItemsJson(itemsFile.readText(Charsets.UTF_8))
+            .getOrThrow()
+        assertTrue("Expected 590+ items, got ${items.size}", items.size >= 590)
+
+        val longsword = items.first { it.name == "Longsword" && it.kind == "WEAPON" }
+        val xam = SeedCharacters.createXamWarlock()
+        val invItem = longsword.toInventoryItem()
+        assertEquals("Longsword", invItem.name)
+        assertEquals(3.0, invItem.weightLb, 0.01)
+        val atk = longsword.toAttackAction(xam)
+        assertEquals("Longsword", atk.name)
+        assertTrue(atk.damage.startsWith("1d8"))
+
+        assertTrue(items.any { it.name.contains("Bag of Holding", ignoreCase = true) && it.kind == "MAGIC" })
+
+        // Quick rules & Class options
+        assertTrue(com.mastropaolo.grimoirednd.data.CompendiumExtrasRepository.QUICK_RULES.count { it.category == "Condizioni" } >= 15)
+        val agonizing = com.mastropaolo.grimoirednd.data.CompendiumExtrasRepository.CLASS_OPTIONS
+            .first { it.name == "Agonizing Blast" }
+        val trait = agonizing.toFeatureTrait()
+        assertEquals("Agonizing Blast", trait.name)
+        assertEquals(FeatureCategory.CLASS, trait.category)
+    }
 }
