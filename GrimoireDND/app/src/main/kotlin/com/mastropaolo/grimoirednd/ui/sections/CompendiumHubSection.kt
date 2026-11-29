@@ -174,6 +174,7 @@ private fun CreaturesCompendiumTab(
             val matchesType = selectedType == null || c.typeIt.equals(selectedType, ignoreCase = true)
             val matchesQuery = q.isEmpty() ||
                 c.name.lowercase().contains(q) ||
+                c.nameIt.lowercase().contains(q) ||
                 c.typeIt.lowercase().contains(q) ||
                 c.tags.any { it.lowercase().contains(q) } ||
                 c.traits.any { it.name.lowercase().contains(q) || it.desc.lowercase().contains(q) } ||
@@ -368,10 +369,10 @@ private fun CreatureStatCard(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = creature.name,
+                            text = creature.displayName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
@@ -627,6 +628,7 @@ private fun ItemsCompendiumTab(
             val matchesAttune = !onlyAttunement || it.requiresAttunement
             val matchesQuery = q.isEmpty() ||
                 it.name.lowercase().contains(q) ||
+                it.nameIt.lowercase().contains(q) ||
                 it.categoryIt.lowercase().contains(q) ||
                 it.rarityIt.lowercase().contains(q) ||
                 it.propertiesIt.lowercase().contains(q) ||
@@ -784,10 +786,10 @@ private fun ItemCompendiumCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = item.name,
+                            text = item.displayName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )

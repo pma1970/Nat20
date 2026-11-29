@@ -29,6 +29,7 @@ data class CreatureAction(
 data class CompendiumCreature(
     val id: String = "",
     val name: String = "",
+    val nameIt: String = "",
     val sizeIt: String = "Media",
     val typeIt: String = "Bestia",
     val cr: Double = 0.0,
@@ -57,12 +58,16 @@ data class CompendiumCreature(
     val source: String = "SRD 5.1"
 ) {
     fun mod(score: Int): Int = floor((score - 10) / 2.0).toInt()
+
+    val displayName: String
+        get() = if (nameIt.isNotBlank() && !nameIt.equals(name, ignoreCase = true)) "$name ($nameIt)" else name
 }
 
 @Serializable
 data class CompendiumItem(
     val id: String = "",
     val name: String = "",
+    val nameIt: String = "",
     val kind: String = "GEAR", // MAGIC, WEAPON, ARMOR, GEAR
     val categoryIt: String = "Attrezzatura",
     val rarityIt: String = "",
@@ -76,6 +81,9 @@ data class CompendiumItem(
     val description: String = "",
     val source: String = "SRD 5.1"
 ) {
+    val displayName: String
+        get() = if (nameIt.isNotBlank() && !nameIt.equals(name, ignoreCase = true)) "$name ($nameIt)" else name
+
     fun toInventoryItem(): InventoryItem {
         val catLabel = buildString {
             append(categoryIt)
@@ -572,26 +580,26 @@ class CompendiumExtrasRepository(private val context: Context) {
 
         val CLASS_OPTIONS: List<ClassOptionEntry> = listOf(
             // --- INVOCAZIONI OCCULTE (WARLOCK) ---
-            ClassOptionEntry("inv-agonizing", "Agonizing Blast", "Invocazioni Occulte", "Eldritch Blast", "Warlock", "Aggiungi il tuo modificatore di Carisma ai danni inflitti da ogni raggio di Eldritch Blast."),
-            ClassOptionEntry("inv-repelling", "Repelling Blast", "Invocazioni Occulte", "Eldritch Blast", "Warlock", "Quando colpisci una creatura con Eldritch Blast, puoi spingerla fino a 3 m (10 ft.) lontano da te in linea retta."),
-            ClassOptionEntry("inv-eldritch-mind", "Eldritch Mind", "Invocazioni Occulte", "", "Warlock", "Hai Vantaggio ai Tiri Salvezza su Costituzione per mantenere la Concentrazione su un incantesimo."),
-            ClassOptionEntry("inv-devils-sight", "Devil's Sight", "Invocazioni Occulte", "", "Warlock", "Vedi normalmente nell'oscurità, sia normale che magica, fino a una distanza di 36 m (120 ft.)."),
-            ClassOptionEntry("inv-book-ancient", "Book of Ancient Secrets", "Invocazioni Occulte", "Patto del Tomo", "Warlock", "Trascrivi nel Libro delle Ombre 2 incantesimi rituali di 1° livello di qualsiasi classe e puoi aggiungere qualsiasi altro rituale che trovi."),
-            ClassOptionEntry("inv-mask-many-faces", "Mask of Many Faces", "Invocazioni Occulte", "", "Warlock", "Puoi lanciare Disguise Self (Camuffare Se Stesso) a volontà, senza spendere slot incantesimo."),
-            ClassOptionEntry("inv-misty-visions", "Misty Visions", "Invocazioni Occulte", "", "Warlock", "Puoi lanciare Silent Image (Immagine Silenziosa) a volontà, senza spendere slot incantesimo né componenti materiali."),
-            ClassOptionEntry("inv-eldritch-sight", "Eldritch Sight", "Invocazioni Occulte", "", "Warlock", "Puoi lanciare Detect Magic (Individuazione del Magico) a volontà, senza spendere slot incantesimo."),
-            ClassOptionEntry("inv-eyes-rune-keeper", "Eyes of the Rune Keeper", "Invocazioni Occulte", "", "Warlock", "Puoi leggere qualsiasi forma di scrittura."),
-            ClassOptionEntry("inv-armor-shadows", "Armor of Shadows", "Invocazioni Occulte", "", "Warlock", "Puoi lanciare Mage Armor (Armatura Magica) su te stesso a volontà senza slot né componenti materiali (CA = 13 + DES)."),
-            ClassOptionEntry("inv-fiendish-vigor", "Fiendish Vigor", "Invocazioni Occulte", "", "Warlock", "Puoi lanciare False Life (Vita Falsata) su te stesso a volontà come incantesimo di 1° livello senza slot né componenti materiali."),
-            ClassOptionEntry("inv-grasp-hadar", "Grasp of Hadar", "Invocazioni Occulte", "Eldritch Blast", "Warlock", "Una volta per turno, quando colpisci una creatura con Eldritch Blast, puoi tirarla fino a 3 m (10 ft.) verso di te."),
-            ClassOptionEntry("inv-lance-lethargy", "Lance of Lethargy", "Invocazioni Occulte", "Eldritch Blast", "Warlock", "Una volta per turno, quando colpisci una creatura con Eldritch Blast, riduci la sua velocità di 3 m (10 ft.) fino alla fine del tuo prossimo turno."),
-            ClassOptionEntry("inv-eldritch-spear", "Eldritch Spear", "Invocazioni Occulte", "Eldritch Blast", "Warlock", "La gittata di Eldritch Blast diventa 90 m (300 ft.)."),
-            ClassOptionEntry("inv-voice-chain", "Voice of the Chain Master", "Invocazioni Occulte", "Patto della Catena", "Warlock", "Comunichi telepaticamente con il tuo famiglio e percepisci attraverso i suoi sensi a qualsiasi distanza sullo stesso piano di esistenza."),
-            ClassOptionEntry("inv-thirsting-blade", "Thirsting Blade", "Invocazioni Occulte", "5° liv., Patto della Lama", "Warlock", "Puoi attaccare due volte invece di una quando usi l'azione Attacco con la tua arma del patto."),
-            ClassOptionEntry("inv-eldritch-smite", "Eldritch Smite", "Invocazioni Occulte", "5° liv., Patto della Lama", "Warlock", "Una volta per turno quando colpisci con l'arma del patto, spendi uno slot Warlock per infliggere 1d8 + 1d8/liv. slot danni da forza extra e buttare Prono un bersaglio Enorme o più piccolo."),
-            ClassOptionEntry("inv-sculptor-flesh", "Sculptor of Flesh", "Invocazioni Occulte", "7° liv.", "Warlock", "Puoi lanciare Polymorph (Metamorfosi) una volta spendendo uno slot Warlock; recuperi l'uso dopo un Riposo Lungo."),
-            ClassOptionEntry("inv-tomb-levistus", "Tomb of Levistus", "Invocazioni Occulte", "5° liv.", "Warlock", "Reazione quando subisci danni: ti avvolgi nel ghiaccio ottenendo 10 PF temporanei per livello da Warlock (assorbono il danno scatenante), vulnerabilità al fuoco e velocità 0 fino a fine turno."),
-            ClassOptionEntry("inv-ascendant-step", "Ascendant Step", "Invocazioni Occulte", "9° liv.", "Warlock", "Puoi lanciare Levitate (Levitazione) su te stesso a volontà senza slot né componenti materiali."),
+            ClassOptionEntry("inv-agonizing", "Agonizing Blast (Deflagrazione Agonizzante)", "Invocazioni Occulte", "Eldritch Blast", "Warlock", "Aggiungi il tuo modificatore di Carisma ai danni inflitti da ogni raggio di Eldritch Blast."),
+            ClassOptionEntry("inv-repelling", "Repelling Blast (Deflagrazione Respingente)", "Invocazioni Occulte", "Eldritch Blast", "Warlock", "Quando colpisci una creatura con Eldritch Blast, puoi spingerla fino a 3 m (10 ft.) lontano da te in linea retta."),
+            ClassOptionEntry("inv-eldritch-mind", "Eldritch Mind (Mente Occulta)", "Invocazioni Occulte", "", "Warlock", "Hai Vantaggio ai Tiri Salvezza su Costituzione per mantenere la Concentrazione su un incantesimo."),
+            ClassOptionEntry("inv-devils-sight", "Devil's Sight (Vista del Diavolo)", "Invocazioni Occulte", "", "Warlock", "Vedi normalmente nell'oscurità, sia normale che magica, fino a una distanza di 36 m (120 ft.)."),
+            ClassOptionEntry("inv-book-ancient", "Book of Ancient Secrets (Libro degli Antichi Segreti)", "Invocazioni Occulte", "Patto del Tomo", "Warlock", "Trascrivi nel Libro delle Ombre 2 incantesimi rituali di 1° livello di qualsiasi classe e puoi aggiungere qualsiasi altro rituale che trovi."),
+            ClassOptionEntry("inv-mask-many-faces", "Mask of Many Faces (Maschera dai Mille Volti)", "Invocazioni Occulte", "", "Warlock", "Puoi lanciare Disguise Self (Camuffare Se Stesso) a volontà, senza spendere slot incantesimo."),
+            ClassOptionEntry("inv-misty-visions", "Misty Visions (Visioni Nebbiose)", "Invocazioni Occulte", "", "Warlock", "Puoi lanciare Silent Image (Immagine Silenziosa) a volontà, senza spendere slot incantesimo né componenti materiali."),
+            ClassOptionEntry("inv-eldritch-sight", "Eldritch Sight (Vista Occulta)", "Invocazioni Occulte", "", "Warlock", "Puoi lanciare Detect Magic (Individuazione del Magico) a volontà, senza spendere slot incantesimo."),
+            ClassOptionEntry("inv-eyes-rune-keeper", "Eyes of the Rune Keeper (Occhi del Custode delle Rune)", "Invocazioni Occulte", "", "Warlock", "Puoi leggere qualsiasi forma di scrittura."),
+            ClassOptionEntry("inv-armor-shadows", "Armor of Shadows (Armatura delle Ombre)", "Invocazioni Occulte", "", "Warlock", "Puoi lanciare Mage Armor (Armatura Magica) su te stesso a volontà senza slot né componenti materiali (CA = 13 + DES)."),
+            ClassOptionEntry("inv-fiendish-vigor", "Fiendish Vigor (Vigore Immondo)", "Invocazioni Occulte", "", "Warlock", "Puoi lanciare False Life (Vita Falsata) su te stesso a volontà come incantesimo di 1° livello senza slot né componenti materiali."),
+            ClassOptionEntry("inv-grasp-hadar", "Grasp of Hadar (Stretta di Hadar)", "Invocazioni Occulte", "Eldritch Blast", "Warlock", "Una volta per turno, quando colpisci una creatura con Eldritch Blast, puoi tirarla fino a 3 m (10 ft.) verso di te."),
+            ClassOptionEntry("inv-lance-lethargy", "Lance of Lethargy (Lancia del Letargo)", "Invocazioni Occulte", "Eldritch Blast", "Warlock", "Una volta per turno, quando colpisci una creatura con Eldritch Blast, riduci la sua velocità di 3 m (10 ft.) fino alla fine del tuo prossimo turno."),
+            ClassOptionEntry("inv-eldritch-spear", "Eldritch Spear (Lancia Occulta)", "Invocazioni Occulte", "Eldritch Blast", "Warlock", "La gittata di Eldritch Blast diventa 90 m (300 ft.)."),
+            ClassOptionEntry("inv-voice-chain", "Voice of the Chain Master (Voce del Maestro delle Catene)", "Invocazioni Occulte", "Patto della Catena", "Warlock", "Comunichi telepaticamente con il tuo famiglio e percepisci attraverso i suoi sensi a qualsiasi distanza sullo stesso piano di esistenza."),
+            ClassOptionEntry("inv-thirsting-blade", "Thirsting Blade (Lama Assetata)", "Invocazioni Occulte", "5° liv., Patto della Lama", "Warlock", "Puoi attaccare due volte invece di una quando usi l'azione Attacco con la tua arma del patto."),
+            ClassOptionEntry("inv-eldritch-smite", "Eldritch Smite (Punizione Occulta)", "Invocazioni Occulte", "5° liv., Patto della Lama", "Warlock", "Una volta per turno quando colpisci con l'arma del patto, spendi uno slot Warlock per infliggere 1d8 + 1d8/liv. slot danni da forza extra e buttare Prono un bersaglio Enorme o più piccolo."),
+            ClassOptionEntry("inv-sculptor-flesh", "Sculptor of Flesh (Scultore della Carne)", "Invocazioni Occulte", "7° liv.", "Warlock", "Puoi lanciare Polymorph (Metamorfosi) una volta spendendo uno slot Warlock; recuperi l'uso dopo un Riposo Lungo."),
+            ClassOptionEntry("inv-tomb-levistus", "Tomb of Levistus (Tomba di Levistus)", "Invocazioni Occulte", "5° liv.", "Warlock", "Reazione quando subisci danni: ti avvolgi nel ghiaccio ottenendo 10 PF temporanei per livello da Warlock (assorbono il danno scatenante), vulnerabilità al fuoco e velocità 0 fino a fine turno."),
+            ClassOptionEntry("inv-ascendant-step", "Ascendant Step (Passo Ascendente)", "Invocazioni Occulte", "9° liv.", "Warlock", "Puoi lanciare Levitate (Levitazione) su te stesso a volontà senza slot né componenti materiali."),
 
             // --- METAMAGIA (STREGONE) ---
             ClassOptionEntry("meta-twinned", "Twinned Spell (Incantesimo Raddoppiato)", "Metamagia", "Costo: liv. inc. SP (1 per trucchetto)", "Stregone", "Quando lanci un incantesimo che bersaglia una sola creatura (non Incantatore), spendi Punti Stregoneria pari al livello dell'incantesimo per colpire una seconda creatura entro gittata."),
@@ -606,40 +614,40 @@ class CompendiumExtrasRepository(private val context: Context) {
             ClassOptionEntry("meta-seeking", "Seeking Spell (Incantesimo Cercatore)", "Metamagia", "Costo: 2 SP", "Stregone", "Se manchi un tiro per colpire con un incantesimo, spendi 2 SP per ritirare il d20 (combinabile con altre Metamagie)."),
 
             // --- TALENTI (FEATS) ---
-            ClassOptionEntry("feat-war-caster", "War Caster", "Talenti", "Capacità di lanciare almeno 1 incantesimo", "Talento", "1) Vantaggio ai TS COS per Concentrazione sui danni; 2) puoi fare componenti Somatiche con armi/scudo in mano; 3) puoi lanciare un incantesimo a bersaglio singolo (1A) come Attacco di Opportunità."),
+            ClassOptionEntry("feat-war-caster", "War Caster (Incantatore da Guerra)", "Talenti", "Capacità di lanciare almeno 1 incantesimo", "Talento", "1) Vantaggio ai TS COS per Concentrazione sui danni; 2) puoi fare componenti Somatiche con armi/scudo in mano; 3) puoi lanciare un incantesimo a bersaglio singolo (1A) come Attacco di Opportunità."),
             ClassOptionEntry("feat-alert", "Alert (Allerta)", "Talenti", "", "Talento", "+5 a Iniziativa, non puoi essere Sorpreso finché sei cosciente e le creature che non vedi non ottengono Vantaggio ai tiri per colpire contro di te."),
             ClassOptionEntry("feat-lucky", "Lucky (Fortunato)", "Talenti", "", "Talento", "Hai 3 Punti Fortuna per Riposo Lungo: tira un d20 extra su un tuo attacco/prova/TS (o su un attacco contro di te) e scegli quale risultato usare."),
             ClassOptionEntry("feat-resilient", "Resilient (Resiliente)", "Talenti", "", "Talento", "+1 a una caratteristica a scelta e ottieni Competenza nei Tiri Salvezza di quella caratteristica (molto usato su COS per incantatori!)."),
             ClassOptionEntry("feat-tough", "Tough (Robusto)", "Talenti", "", "Talento", "I tuoi PF Massimi aumentano subito di 2 × il tuo livello attuale, e di +2 extra ogni volta che sali di livello."),
             ClassOptionEntry("feat-fey-touched", "Fey Touched (Toccato dai Folletti)", "Talenti", "", "Talento", "+1 a INT/SAG/CAR; impari Misty Step + un incantesimo di 1° liv. di Divinazione o Ammaliamento (1 lancio gratis/Riposo Lungo + lanciabili con slot)."),
             ClassOptionEntry("feat-telekinetic", "Telekinetic (Telecinetico)", "Talenti", "", "Talento", "+1 a INT/SAG/CAR; impari Mage Hand invisibile (+9 m se già nota); Azione Bonus: spingi/tiri una creatura entro 9 m di 1,5 m (TS FOR)."),
-            ClassOptionEntry("feat-metamagic-adept", "Metamagic Adept", "Talenti", "Incantatore", "Talento", "Impari 2 opzioni di Metamagia e ottieni 2 Punti Stregoneria extra (recuperati al Riposo Lungo)."),
-            ClassOptionEntry("feat-eldritch-adept", "Eldritch Adept", "Talenti", "Incantatore", "Talento", "Impari 1 Invocazione Occulta da Warlock (senza prerequisiti a meno che tu non sia Warlock)."),
+            ClassOptionEntry("feat-metamagic-adept", "Metamagic Adept (Adepto della Metamagia)", "Talenti", "Incantatore", "Talento", "Impari 2 opzioni di Metamagia e ottieni 2 Punti Stregoneria extra (recuperati al Riposo Lungo)."),
+            ClassOptionEntry("feat-eldritch-adept", "Eldritch Adept (Adepto Occulto)", "Talenti", "Incantatore", "Talento", "Impari 1 Invocazione Occulta da Warlock (senza prerequisiti a meno che tu non sia Warlock)."),
             ClassOptionEntry("feat-sentinel", "Sentinel (Sentinella)", "Talenti", "", "Talento", "Colpire con Attacco di Opportunità azzera la velocità del bersaglio; colpisci anche chi usa Disimpegno; Reazione per attaccare un nemico entro 1,5 m che colpisce un alleato."),
-            ClassOptionEntry("feat-gwm", "Great Weapon Master", "Talenti", "", "Talento", "Critico o uccisione in mischia = 1 attacco extra come Azione Bonus; con arma Pesante puoi scegliere -5 al colpire per +10 ai danni."),
+            ClassOptionEntry("feat-gwm", "Great Weapon Master (Maestro d'Armi Possenti)", "Talenti", "", "Talento", "Critico o uccisione in mischia = 1 attacco extra come Azione Bonus; con arma Pesante puoi scegliere -5 al colpire per +10 ai danni."),
             ClassOptionEntry("feat-sharpshooter", "Sharpshooter (Tiratore Scelto)", "Talenti", "", "Talento", "Nessuno svantaggio a lunga gittata, ignori copertura ½ e ¾, puoi scegliere -5 al colpire per +10 ai danni con armi a distanza."),
-            ClassOptionEntry("feat-polearm", "Polearm Master", "Talenti", "", "Talento", "Azione Bonus per colpire con l'estremità (1d4 contundente); Attacco di Opportunità quando un nemico ENTRA nella tua portata."),
+            ClassOptionEntry("feat-polearm", "Polearm Master (Maestro d'Armi su Asta)", "Talenti", "", "Talento", "Azione Bonus per colpire con l'estremità (1d4 contundente); Attacco di Opportunità quando un nemico ENTRA nella tua portata."),
             ClassOptionEntry("feat-mobile", "Mobile (Mobile)", "Talenti", "", "Talento", "+3 m (10 ft.) alla velocità; Scatto ignora terreno difficile; una creatura che attacchi in mischia non può farti Attacchi di Opportunità in quel turno."),
 
             // --- STILI DI COMBATTIMENTO ---
             ClassOptionEntry("fs-defense", "Defense (Difesa)", "Stili di Combattimento", "Indossare armatura", "Combattente", "Mentre indossi un'armatura ottieni un bonus di +1 alla Classe Armatura."),
             ClassOptionEntry("fs-dueling", "Dueling (Duellare)", "Stili di Combattimento", "Arma a 1 mano, nessuna altra arma", "Combattente", "Ottieni +2 ai tiri per i danni quando impugni un'arma da mischia in una mano e nessuna altra arma."),
             ClassOptionEntry("fs-archery", "Archery (Tiro con l'Arco)", "Stili di Combattimento", "Armi a distanza", "Combattente", "Ottieni un bonus di +2 ai tiri per colpire effettuati con armi a distanza."),
-            ClassOptionEntry("fs-gwf", "Great Weapon Fighting", "Stili di Combattimento", "Arma a 2 mani / Versatile", "Combattente", "Quando ottieni 1 o 2 su un dado di danno di un'arma da mischia impugnata a due mani, puoi ritirare il dado una volta."),
-            ClassOptionEntry("fs-twf", "Two-Weapon Fighting", "Stili di Combattimento", "Due armi leggere", "Combattente", "Quando combatti con due armi, puoi aggiungere il modificatore di caratteristica anche ai danni del secondo attacco."),
+            ClassOptionEntry("fs-gwf", "Great Weapon Fighting (Combattere con Armi Possenti)", "Stili di Combattimento", "Arma a 2 mani / Versatile", "Combattente", "Quando ottieni 1 o 2 su un dado di danno di un'arma da mischia impugnata a due mani, puoi ritirare il dado una volta."),
+            ClassOptionEntry("fs-twf", "Two-Weapon Fighting (Combattere con Due Armi)", "Stili di Combattimento", "Due armi leggere", "Combattente", "Quando combatti con due armi, puoi aggiungere il modificatore di caratteristica anche ai danni del secondo attacco."),
             ClassOptionEntry("fs-protection", "Protection (Protezione)", "Stili di Combattimento", "Scudo", "Combattente", "Reazione: quando un nemico attacca un alleato entro 1,5 m da te, gli imponi Svantaggio al tiro per colpire."),
             ClassOptionEntry("fs-blind", "Blind Fighting (Combattere alla Cieca)", "Stili di Combattimento", "", "Combattente", "Ottieni Vista Cieca (Blindsight) entro 3 m (10 ft.): vedi creature invisibili o nell'oscurità magica in quel raggio."),
             ClassOptionEntry("fs-interception", "Interception (Intercettare)", "Stili di Combattimento", "Arma o scudo", "Combattente", "Reazione: riduci di 1d10 + Bonus Competenza il danno subito da un alleato colpito entro 1,5 m da te."),
 
             // --- MANOVRE (MAESTRO DI BATTAGLIA) ---
-            ClassOptionEntry("man-precision", "Precision Attack", "Manovre", "Dado Superiorità", "Guerriero", "Aggiungi il Dado di Superiorità a un tiro per colpire con arma (puoi decidere dopo aver visto il d20)."),
-            ClassOptionEntry("man-trip", "Trip Attack", "Manovre", "Dado Superiorità", "Guerriero", "Aggiungi il Dado di Superiorità ai danni; un bersaglio Grande o più piccolo supera TS FOR o cade Prono."),
-            ClassOptionEntry("man-menacing", "Menacing Attack", "Manovre", "Dado Superiorità", "Guerriero", "Aggiungi il Dado di Superiorità ai danni; il bersaglio supera TS SAG o è Spaventato da te fino a fine del tuo prossimo turno."),
-            ClassOptionEntry("man-riposte", "Riposte", "Manovre", "Reazione, Dado Superiorità", "Guerriero", "Quando un nemico ti manca in mischia, usa la Reazione per fare un attacco in mischia aggiungendo il Dado di Superiorità ai danni."),
-            ClassOptionEntry("man-pushing", "Pushing Attack", "Manovre", "Dado Superiorità", "Guerriero", "Aggiungi il Dado di Superiorità ai danni; un bersaglio Grande o più piccolo supera TS FOR o viene spinto di 4,5 m (15 ft.)."),
-            ClassOptionEntry("man-disarming", "Disarming Attack", "Manovre", "Dado Superiorità", "Guerriero", "Aggiungi il Dado di Superiorità ai danni; il bersaglio supera TS FOR o lascia cadere un oggetto che impugna."),
-            ClassOptionEntry("man-parry", "Parry", "Manovre", "Reazione, Dado Superiorità", "Guerriero", "Quando subisci danni in mischia, usa la Reazione per ridurre il danno di 1 Dado di Superiorità + mod. Destrezza."),
-            ClassOptionEntry("man-rally", "Rally", "Manovre", "Azione Bonus, Dado Superiorità", "Guerriero", "Un alleato che può vederti o sentirti ottiene PF temporanei pari a 1 Dado di Superiorità + mod. Carisma.")
+            ClassOptionEntry("man-precision", "Precision Attack (Attacco Preciso)", "Manovre", "Dado Superiorità", "Guerriero", "Aggiungi il Dado di Superiorità a un tiro per colpire con arma (puoi decidere dopo aver visto il d20)."),
+            ClassOptionEntry("man-trip", "Trip Attack (Attacco Sbilanciante)", "Manovre", "Dado Superiorità", "Guerriero", "Aggiungi il Dado di Superiorità ai danni; un bersaglio Grande o più piccolo supera TS FOR o cade Prono."),
+            ClassOptionEntry("man-menacing", "Menacing Attack (Attacco Minaccioso)", "Manovre", "Dado Superiorità", "Guerriero", "Aggiungi il Dado di Superiorità ai danni; il bersaglio supera TS SAG o è Spaventato da te fino a fine del tuo prossimo turno."),
+            ClassOptionEntry("man-riposte", "Riposte (Risposta)", "Manovre", "Reazione, Dado Superiorità", "Guerriero", "Quando un nemico ti manca in mischia, usa la Reazione per fare un attacco in mischia aggiungendo il Dado di Superiorità ai danni."),
+            ClassOptionEntry("man-pushing", "Pushing Attack (Attacco Spingente)", "Manovre", "Dado Superiorità", "Guerriero", "Aggiungi il Dado di Superiorità ai danni; un bersaglio Grande o più piccolo supera TS FOR o viene spinto di 4,5 m (15 ft.)."),
+            ClassOptionEntry("man-disarming", "Disarming Attack (Attacco Disarmante)", "Manovre", "Dado Superiorità", "Guerriero", "Aggiungi il Dado di Superiorità ai danni; il bersaglio supera TS FOR o lascia cadere un oggetto che impugna."),
+            ClassOptionEntry("man-parry", "Parry (Parata)", "Manovre", "Reazione, Dado Superiorità", "Guerriero", "Quando subisci danni in mischia, usa la Reazione per ridurre il danno di 1 Dado di Superiorità + mod. Destrezza."),
+            ClassOptionEntry("man-rally", "Rally (Incoraggiare)", "Manovre", "Azione Bonus, Dado Superiorità", "Guerriero", "Un alleato che può vederti o sentirti ottiene PF temporanei pari a 1 Dado di Superiorità + mod. Carisma.")
         )
     }
 }

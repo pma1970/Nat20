@@ -10,6 +10,12 @@ import {
   spellSaveDc, spellAttackBonus, formatSigned, scoreToMod
 } from './dnd-logic.js';
 
+function displayName(obj) {
+  const en = obj?.name || '';
+  const it = obj?.nameIt || '';
+  return it && it.toLowerCase() !== en.toLowerCase() ? `${en} (${it})` : en;
+}
+
 export function renderCompendiumHub(ch, data, ui) {
   const tab = ui.compendiumTab || 'SPELLS';
   const tabs = [
@@ -46,7 +52,7 @@ function renderCompendiumSpells(ch, spells, ui) {
 
   const filtered = spells.filter(sp => {
     if (q) {
-      const hay = `${sp.name} ${sp.schoolIt} ${sp.damageTypeIt} ${(sp.classesIt || []).join(' ')} ${sp.descriptionIt || ''} ${sp.descriptionEn || ''}`.toLowerCase();
+      const hay = `${sp.name} ${sp.nameIt || ''} ${sp.schoolIt} ${sp.damageTypeIt} ${(sp.classesIt || []).join(' ')} ${sp.descriptionIt || ''} ${sp.descriptionEn || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     if (f.onlyPg && charClasses.size > 0) {
@@ -120,7 +126,7 @@ function renderCompendiumSpells(ch, spells, ui) {
                   <div class="lvl-pill ${sp.level === 0 ? 'cantrip' : ''}">${sp.level === 0 ? 'T' : `${sp.level}°`}</div>
                   <div style="min-width:0;flex:1">
                     <div class="row" style="gap:5px;flex-wrap:wrap">
-                      <strong>${esc(sp.name)}</strong>
+                      <strong>${esc(displayName(sp))}</strong>
                       ${isBa ? '<span class="badge cyan">BONUS</span>' : ''}
                       ${isRe ? '<span class="badge amber">REAZ.</span>' : ''}
                       ${sp.concentration ? '<span class="badge violet">C</span>' : ''}
@@ -182,7 +188,7 @@ function renderCompendiumCreatures(creatures, ui) {
     if (f.noFly && c.canFly) return false;
     if (f.noSwim && c.canSwim) return false;
     if (q) {
-      const hay = `${c.name} ${c.typeIt} ${tags.join(' ')} ${(c.traits || []).map(t => t.name).join(' ')} ${(c.actions || []).map(a => a.name).join(' ')}`.toLowerCase();
+      const hay = `${c.name} ${c.nameIt || ''} ${c.typeIt} ${tags.join(' ')} ${(c.traits || []).map(t => t.name).join(' ')} ${(c.actions || []).map(a => a.name).join(' ')}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -226,7 +232,7 @@ function renderCompendiumCreatures(creatures, ui) {
                 <div class="row" style="min-width:0;flex:1">
                   <div class="lvl-pill">GS ${esc(c.crLabel)}</div>
                   <div style="min-width:0;flex:1">
-                    <strong>${esc(c.name)}</strong>
+                    <strong>${esc(displayName(c))}</strong>
                     <div style="font-size:11.5px;color:var(--text-muted)">${esc(c.typeIt)} ${esc(c.sizeIt)} • CA ${c.armorClass} • PF ${c.hitPoints} • ${esc(c.speedText)}</div>
                   </div>
                 </div>
@@ -290,7 +296,7 @@ function renderCompendiumItems(ch, items, ui) {
     if (f.rarity && it.rarityIt !== f.rarity) return false;
     if (f.attune && !it.requiresAttunement) return false;
     if (q) {
-      const hay = `${it.name} ${it.categoryIt} ${it.rarityIt} ${it.propertiesIt} ${it.description}`.toLowerCase();
+      const hay = `${it.name} ${it.nameIt || ''} ${it.categoryIt} ${it.rarityIt} ${it.propertiesIt} ${it.description}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -333,7 +339,7 @@ function renderCompendiumItems(ch, items, ui) {
               <div class="expandable-head" data-action="toggle-comp-expand" data-id="${esc(it.id)}">
                 <div style="min-width:0;flex:1">
                   <div class="row" style="gap:6px;flex-wrap:wrap">
-                    <strong>${esc(it.name)}</strong>
+                    <strong>${esc(displayName(it))}</strong>
                     ${it.requiresAttunement ? '<span class="badge violet">SINT.</span>' : ''}
                   </div>
                   <div style="font-size:11.5px;color:${it.rarityIt ? 'var(--green)' : 'var(--text-muted)'}">${esc(sub)}</div>

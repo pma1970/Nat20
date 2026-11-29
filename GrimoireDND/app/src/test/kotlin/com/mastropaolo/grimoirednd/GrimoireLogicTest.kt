@@ -230,7 +230,10 @@ class GrimoireLogicTest {
 
         val fireball = parsed.first { it.name.equals("Fireball", ignoreCase = true) }
         assertEquals(3, fireball.level)
+        assertEquals("Palla di Fuoco", fireball.nameIt)
+        assertEquals("Fireball (Palla di Fuoco)", fireball.displayName)
         assertEquals("Invocazione", fireball.schoolIt)
+        assertTrue(parsed.all { it.nameIt.isNotBlank() })
         assertTrue("Stregone" in fireball.classesIt)
         assertTrue("Mago" in fireball.classesIt)
         assertEquals("8d6", fireball.damageFormula)
@@ -279,6 +282,9 @@ class GrimoireLogicTest {
         assertTrue("Expected 330+ creatures, got ${creatures.size}", creatures.size >= 330)
 
         val bear = creatures.first { it.name == "Brown Bear" }
+        assertEquals("Orso Bruno", bear.nameIt)
+        assertEquals("Brown Bear (Orso Bruno)", bear.displayName)
+        assertTrue(creatures.all { it.nameIt.isNotBlank() })
         assertTrue("Forma Selvatica" in bear.tags)
         assertEquals(1.0, bear.cr, 0.001)
         assertFalse(bear.canFly)
@@ -299,6 +305,9 @@ class GrimoireLogicTest {
         assertTrue("Expected 590+ items, got ${items.size}", items.size >= 590)
 
         val longsword = items.first { it.name == "Longsword" && it.kind == "WEAPON" }
+        assertEquals("Spada Lunga", longsword.nameIt)
+        assertEquals("Longsword (Spada Lunga)", longsword.displayName)
+        assertTrue(items.all { it.nameIt.isNotBlank() })
         val xam = SeedCharacters.createXamWarlock()
         val invItem = longsword.toInventoryItem()
         assertEquals("Longsword", invItem.name)
@@ -312,9 +321,10 @@ class GrimoireLogicTest {
         // Quick rules & Class options
         assertTrue(com.mastropaolo.grimoirednd.data.CompendiumExtrasRepository.QUICK_RULES.count { it.category == "Condizioni" } >= 15)
         val agonizing = com.mastropaolo.grimoirednd.data.CompendiumExtrasRepository.CLASS_OPTIONS
-            .first { it.name == "Agonizing Blast" }
+            .first { it.id == "inv-agonizing" }
         val trait = agonizing.toFeatureTrait()
-        assertEquals("Agonizing Blast", trait.name)
+        assertTrue(trait.name.startsWith("Agonizing Blast"))
+        assertTrue(trait.name.contains("Deflagrazione Agonizzante"))
         assertEquals(FeatureCategory.CLASS, trait.category)
     }
 }

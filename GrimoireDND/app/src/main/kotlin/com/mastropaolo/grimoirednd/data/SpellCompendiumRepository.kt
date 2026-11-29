@@ -16,6 +16,7 @@ import java.util.UUID
 data class CompendiumSpell(
     val id: String = "",
     val name: String = "",
+    val nameIt: String = "",
     val level: Int = 0,
     val schoolIt: String = "",
     val classesIt: List<String> = emptyList(),
@@ -56,6 +57,9 @@ data class CompendiumSpell(
 
     val levelLabel: String
         get() = if (level == 0) "Trucchetto" else "${level}° Livello"
+
+    val displayName: String
+        get() = if (nameIt.isNotBlank() && !nameIt.equals(name, ignoreCase = true)) "$name ($nameIt)" else name
 
     /**
      * Converts this compendium spell into a ready-to-use SpellEntry for the active character,

@@ -90,6 +90,7 @@ fun SpellCompendiumSectionContent(
         spells.filter { sp ->
             val matchesQuery = q.isEmpty() ||
                 sp.name.lowercase().contains(q) ||
+                sp.nameIt.lowercase().contains(q) ||
                 sp.schoolIt.lowercase().contains(q) ||
                 sp.damageTypeIt.lowercase().contains(q) ||
                 sp.descriptionIt.lowercase().contains(q) ||
@@ -429,10 +430,10 @@ private fun CompendiumSpellCard(
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text(
-                                text = spell.name,
+                                text = spell.displayName,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
