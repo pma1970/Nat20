@@ -9,13 +9,13 @@ import {
 } from './dnd-logic.js';
 import { getLandmarksForMap } from './maps-ui.js';
 
-function modalShell(title, bodyHtml, footHtml = `<button class="btn" data-action="close-modal">Chiudi</button>`) {
+function modalShell(title, bodyHtml, footHtml = `<button class="btn" type="button" data-action="close-modal">Chiudi</button>`) {
   return `
     <div class="modal-backdrop" data-action="backdrop-close">
-      <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-card">
         <div class="modal-head">
           <h3>${title}</h3>
-          <button class="icon-btn sm" data-action="close-modal">${icon('close', 18)}</button>
+          <button class="icon-btn sm" type="button" data-action="close-modal">${icon('close', 18)}</button>
         </div>
         <div class="modal-body">${bodyHtml}</div>
         <div class="modal-foot">${footHtml}</div>

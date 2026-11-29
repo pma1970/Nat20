@@ -341,8 +341,13 @@ document.addEventListener('click', (e) => {
       persistVault({ ...state.vault, keepScreenOn: next }, next ? 'Schermo sempre acceso attivo' : 'Schermo sempre acceso disattivato');
       break;
     }
-    case 'close-modal':
-    case 'backdrop-close': state.modal = null; render(); break;
+    case 'close-modal': state.modal = null; render(); break;
+    case 'backdrop-close':
+      if (e.target === target) {
+        state.modal = null;
+        render();
+      }
+      break;
     case 'open-vault': state.modal = { type: 'VAULT' }; render(); break;
     case 'open-create-char': state.modal = { type: 'CREATE_CHAR' }; render(); break;
     case 'open-rename-char': state.modal = { type: 'RENAME_CHAR', id: target.dataset.id }; render(); break;
