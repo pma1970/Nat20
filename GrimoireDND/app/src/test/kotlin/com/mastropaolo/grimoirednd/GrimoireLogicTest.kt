@@ -182,4 +182,36 @@ class GrimoireLogicTest {
         assertEquals(0, afterNat20.combat.deathSaveSuccesses)
         assertEquals(0, afterNat20.combat.deathSaveFailures)
     }
+
+    @Test
+    fun levelUpFontOfMagicAndExhaustionWorkCorrectly() {
+        // Warlock 10 -> 11 gains 3rd Pact Slot + HP
+        val xam = SeedCharacters.createXamWarlock()
+        assertTrue(xam.hasConcentrationAdvantage)
+        val xam11 = xam.applyLevelUp(classIndex = 0, hpGain = 7, autoUpdateSlots = true)
+        assertEquals(11, xam11.totalLevel)
+        assertEquals(80, xam11.combat.maxHp)
+        assertEquals(3, xam11.spellcasting?.pactMagic?.maxSlots)
+        assertEquals(5, xam11.spellcasting?.pactMagic?.slotLevel)
+
+        // Sorcerer 10 -> 11 gains 6th-level slot + 11 SP
+        val crono = SeedCharacters.createCronoSorcerer()
+        assertFalse(crono.hasConcentrationAdvantage)
+        val crono11 = crono.applyLevelUp(classIndex = 0, hpGain = 6, autoUpdateSlots = true)
+        assertEquals(11, crono11.totalLevel)
+        assertEquals(68, crono11.combat.maxHp)
+        assertEquals(1, crono11.spellcasting?.standardSlots?.find { it.level == 6 }?.maxSlots)
+        assertEquals(11, crono11.resources.first { it.id == "crono-res-sp" }.max)
+
+        // Font of Magic: spend 5 SP to create/restore 3rd-level slot, then sacrifice a 2nd-level slot -> +2 SP
+        val afterCreate = crono.createSlotFromSorceryPoints(3)!!
+        assertEquals(5, afterCreate.resources.first { it.id == "crono-res-sp" }.current)
+        val afterConvert = afterCreate.convertSlotToSorceryPoints(2)!!
+        assertEquals(7, afterConvert.resources.first { it.id == "crono-res-sp" }.current)
+        assertEquals(1, afterConvert.spellcasting!!.standardSlots.first { it.level == 2 }.usedSlots)
+
+        // Exhaustion decreases by 1 on Long Rest
+        val exhausted = crono.copy(combat = crono.combat.copy(exhaustionLevel = 3))
+        assertEquals(2, exhausted.applyLongRest().combat.exhaustionLevel)
+    }
 }

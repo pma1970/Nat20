@@ -11,6 +11,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,6 +80,7 @@ fun MapsSectionContent(
     var selection by remember(currentMap?.id) { mutableStateOf<MapSelection?>(null) }
     var pendingPinCoords by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var showDeleteMapConfirm by remember { mutableStateOf(false) }
+    var showLocationsDialog by remember { mutableStateOf(false) }
 
     val builtInSpec = remember(currentMap?.builtInKey) { SeedMaps.specFor(currentMap?.builtInKey) }
     val customBitmap: ImageBitmap? = remember(currentMap?.localImagePath) {
@@ -171,6 +174,14 @@ fun MapsSectionContent(
                         )
                     }
                 )
+            }
+            FilledTonalButton(
+                onClick = { showLocationsDialog = true },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(Icons.Outlined.Search, null, Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Luoghi & Pin", style = MaterialTheme.typography.labelLarge)
             }
             FilledTonalButton(
                 onClick = onTriggerImportMap,
@@ -527,7 +538,143 @@ fun MapsSectionContent(
                 }
             )
         }
+
+        if (showLocationsDialog) {
+            MapLocationsSearchDialog(
+                mapName = nonNullMap.name,
+                pins = nonNullMap.pins,
+                landmarks = builtInSpec?.landmarks.orEmpty(),
+                onJumpToPin = { pin ->
+                    focusOn(pin.normX, pin.normY, maxOf(scale, 2.8f))
+                    selection = MapSelection.Pin(pin)
+                    showLocationsDialog = false
+                },
+                onJumpToLandmark = { lm ->
+                    focusOn(lm.normX, lm.normY, maxOf(scale, 2.8f))
+                    selection = MapSelection.Landmark(lm)
+                    showLocationsDialog = false
+                },
+                onDismiss = { showLocationsDialog = false }
+            )
+        }
     }
+}
+
+@Composable
+private fun MapLocationsSearchDialog(
+    mapName: String,
+    pins: List<MapPin>,
+    landmarks: List<MapLandmark>,
+    onJumpToPin: (MapPin) -> Unit,
+    onJumpToLandmark: (MapLandmark) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val filteredPins = pins.filter {
+        query.isBlank() || it.title.contains(query, ignoreCase = true) || it.note.contains(query, ignoreCase = true)
+    }
+    val filteredLandmarks = landmarks.filter {
+        query.isBlank() || it.name.contains(query, ignoreCase = true) || it.subtitle.contains(query, ignoreCase = true)
+    }.sortedBy { it.name }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Luoghi & Segnaposto — $mapName") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Cerca città, regione o segnaposto...") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (filteredPins.isNotEmpty()) {
+                        item {
+                            Text("Gruppo & Segnaposto (${filteredPins.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        }
+                        items(filteredPins, key = { "pin-${it.id}" }) { pin ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onJumpToPin(pin) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        if (pin.isPartyLocation) Icons.Outlined.MyLocation else Icons.Outlined.PushPin,
+                                        null,
+                                        tint = if (pin.isPartyLocation) MaterialTheme.colorScheme.primary else GoldHighlight,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(pin.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        if (pin.note.isNotBlank()) {
+                                            Text(pin.note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                    Icon(Icons.Outlined.NearMe, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                    if (filteredLandmarks.isNotEmpty()) {
+                        item {
+                            Text(
+                                "Città & Regioni (${filteredLandmarks.size})",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                        items(filteredLandmarks, key = { "lm-${it.id}" }) { lm ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onJumpToLandmark(lm) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Place, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(lm.name, style = MaterialTheme.typography.titleSmall)
+                                        Text(lm.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Icon(Icons.Outlined.NearMe, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                    if (filteredPins.isEmpty() && filteredLandmarks.isEmpty()) {
+                        item {
+                            Text("Nessun luogo trovato.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Chiudi") }
+        }
+    )
 }
 
 private data class MapRect(val left: Float, val top: Float, val width: Float, val height: Float)

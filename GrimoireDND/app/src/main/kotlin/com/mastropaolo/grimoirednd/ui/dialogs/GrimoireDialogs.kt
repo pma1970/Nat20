@@ -314,6 +314,8 @@ fun CharacterVaultDialog(
     onCreateCharacter: (name: String, species: String, template: SeedCharacters.NewCharacterTemplate, ruleset: RulesetEdition) -> Unit,
     onDuplicateCharacter: (String) -> Unit,
     onDeleteCharacter: (String) -> Unit,
+    onOpenLevelUp: () -> Unit,
+    onExportActivePdf: () -> Unit,
     onExportActiveJson: () -> Unit,
     onExportVaultJson: () -> Unit,
     onImportJson: () -> Unit,
@@ -406,6 +408,23 @@ fun CharacterVaultDialog(
                                 }
                             }
                         }
+                    }
+                }
+
+                HorizontalDivider()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalButton(onClick = onOpenLevelUp, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Outlined.ArrowUpward, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Sali di Livello", style = MaterialTheme.typography.labelMedium)
+                    }
+                    FilledTonalButton(onClick = onExportActivePdf, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Esporta PDF", style = MaterialTheme.typography.labelMedium)
                     }
                 }
 

@@ -161,6 +161,12 @@ private fun ProfLine(label: String, value: String) {
     }
 }
 
+private enum class InventoryFilter(val label: String) {
+    ALL("Tutti"),
+    EQUIPPED("Equipaggiati"),
+    ATTUNED("Sintonizzati")
+}
+
 @Composable
 fun InventoryAndNotesSectionContent(
     character: CharacterSheet,
@@ -169,9 +175,14 @@ fun InventoryAndNotesSectionContent(
     onEditItem: (InventoryItem) -> Unit,
     onAdjustItemQty: (String, Int) -> Unit,
     onEditNotes: () -> Unit,
+    onAddJournalEntry: () -> Unit,
+    onEditJournalEntry: (CampaignJournalEntry) -> Unit,
+    onToggleJournalCompleted: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val inv = character.inventory
+    var itemFilter by remember { mutableStateOf(InventoryFilter.ALL) }
+    var journalFilter by remember { mutableStateOf<JournalCategory?>(null) }
     val carried = inv.totalWeightLb
     val maxCarry = character.encumberedLimitLb.coerceAtLeast(1.0)
     val weightRatio = (carried / maxCarry).toFloat().coerceIn(0f, 1f)
@@ -262,9 +273,10 @@ fun InventoryAndNotesSectionContent(
             }
         }
 
-        // Equipment List
+        // Equipment List + Attunement Counter & Filters
         SectionHeader(
             title = "Equipaggiamento (${inv.items.size})",
+            subtitle = "Sintonizzazione Oggetti Magici: ${character.attunedItemCount} / 3",
             trailing = {
                 FilledTonalIconButton(onClick = onAddItem) {
                     Icon(Icons.Outlined.Add, contentDescription = "Aggiungi oggetto")
@@ -272,11 +284,45 @@ fun InventoryAndNotesSectionContent(
             }
         )
 
-        if (inv.items.isEmpty()) {
-            EmptySectionCard("Zaino vuoto. Premi + per aggiungere oggetti o equipaggiamento magico.")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            InventoryFilter.entries.forEach { flt ->
+                val count = when (flt) {
+                    InventoryFilter.ALL -> inv.items.size
+                    InventoryFilter.EQUIPPED -> inv.items.count { it.equipped }
+                    InventoryFilter.ATTUNED -> character.attunedItemCount
+                }
+                FilterChip(
+                    selected = itemFilter == flt,
+                    onClick = { itemFilter = flt },
+                    label = {
+                        Text(
+                            if (flt == InventoryFilter.ATTUNED) "${flt.label} ($count/3)"
+                            else "${flt.label} ($count)"
+                        )
+                    }
+                )
+            }
+        }
+
+        val displayedItems = when (itemFilter) {
+            InventoryFilter.ALL -> inv.items
+            InventoryFilter.EQUIPPED -> inv.items.filter { it.equipped }
+            InventoryFilter.ATTUNED -> inv.items.filter { it.attuned }
+        }
+
+        if (displayedItems.isEmpty()) {
+            EmptySectionCard(
+                if (inv.items.isEmpty()) "Zaino vuoto. Premi + per aggiungere oggetti o equipaggiamento magico."
+                else "Nessun oggetto corrisponde al filtro selezionato."
+            )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                inv.items.forEach { item ->
+                displayedItems.forEach { item ->
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -336,9 +382,102 @@ fun InventoryAndNotesSectionContent(
             }
         }
 
+        // Structured Campaign Journal (Sessions, NPCs, Quests)
+        SectionHeader(
+            title = "Diario di Campagna (${character.journalEntries.size})",
+            subtitle = "Appunti di sessione, PNG incontrati e Missioni attive",
+            trailing = {
+                FilledTonalIconButton(onClick = onAddJournalEntry) {
+                    Icon(Icons.Outlined.Add, contentDescription = "Nuova voce diario")
+                }
+            }
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = journalFilter == null,
+                onClick = { journalFilter = null },
+                label = { Text("Tutti (${character.journalEntries.size})") }
+            )
+            JournalCategory.entries.forEach { cat ->
+                val count = character.journalEntries.count { it.category == cat }
+                FilterChip(
+                    selected = journalFilter == cat,
+                    onClick = { journalFilter = if (journalFilter == cat) null else cat },
+                    label = { Text("${cat.label} ($count)") }
+                )
+            }
+        }
+
+        val filteredJournal = character.journalEntries.filter {
+            journalFilter == null || it.category == journalFilter
+        }
+        if (filteredJournal.isEmpty()) {
+            EmptySectionCard("Nessuna voce nel diario. Premi + per aggiungere una Sessione, un PNG o una Missione.")
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                filteredJournal.forEach { entry ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (entry.category == JournalCategory.QUEST) {
+                                Checkbox(
+                                    checked = entry.completed,
+                                    onCheckedChange = { onToggleJournalCompleted(entry.id) },
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            entry.category.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
+                                if (entry.dateLabel.isNotBlank()) {
+                                    Text(entry.dateLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                                if (entry.content.isNotBlank()) {
+                                    Text(entry.content, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            IconButton(onClick = { onEditJournalEntry(entry) }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Outlined.Edit, contentDescription = "Modifica voce", modifier = Modifier.size(17.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Backstory & Session Notes
         SectionHeader(
-            title = "Storia & Note di Sessione",
+            title = "Storia & Appunti Rapidi",
             trailing = {
                 FilledTonalIconButton(onClick = onEditNotes) {
                     Icon(Icons.Outlined.Edit, contentDescription = "Modifica note")

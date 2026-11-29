@@ -103,6 +103,23 @@ data class CharacterClassEntry(
 )
 
 @Serializable
+enum class JournalCategory(val label: String) {
+    SESSION("Sessione"),
+    NPC("PNG"),
+    QUEST("Missione")
+}
+
+@Serializable
+data class CampaignJournalEntry(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val category: JournalCategory = JournalCategory.SESSION,
+    val dateLabel: String = "",
+    val content: String = "",
+    val completed: Boolean = false
+)
+
+@Serializable
 data class CombatStats(
     val armorClass: Int = 10,
     val armorClassNote: String = "",
@@ -118,6 +135,8 @@ data class CombatStats(
     val hitDiceSpent: Int = 0,
     val deathSaveSuccesses: Int = 0,
     val deathSaveFailures: Int = 0,
+    val exhaustionLevel: Int = 0,
+    val fiendishResilienceType: String = "",
     val concentratingOn: String? = null,
     val conditions: List<String> = emptyList(),
     val defenses: List<String> = emptyList(),
@@ -286,7 +305,8 @@ data class CharacterSheet(
     val features: List<FeatureTrait> = emptyList(),
     val proficiencies: ProficienciesBlock = ProficienciesBlock(),
     val inventory: InventoryBlock = InventoryBlock(),
-    val profile: CharacterProfileNotes = CharacterProfileNotes()
+    val profile: CharacterProfileNotes = CharacterProfileNotes(),
+    val journalEntries: List<CampaignJournalEntry> = emptyList()
 ) {
     val totalLevel: Int
         get() = classes.sumOf { it.level }.coerceAtLeast(1)
@@ -339,6 +359,141 @@ data class CharacterSheet(
 
     val pushDragLiftLb: Double
         get() = abilityScore(Ability.STR) * 30.0
+
+    val attunedItemCount: Int
+        get() = inventory.items.count { it.attuned }
+
+    val hasConcentrationAdvantage: Boolean
+        get() = savingThrowNotes.contains("concentraz", ignoreCase = true) ||
+            savingThrowNotes.contains("concentration", ignoreCase = true) ||
+            features.any { it.name.contains("Eldritch Mind", ignoreCase = true) || it.name.contains("War Caster", ignoreCase = true) }
+
+    val hasFontOfMagic: Boolean
+        get() = resources.any { it.name.contains("Punti Stregoneria", ignoreCase = true) && !it.name.contains("Adept", ignoreCase = true) } ||
+            features.any { it.name.contains("Font of Magic", ignoreCase = true) }
+
+    val hasFiendishResilience: Boolean
+        get() = features.any { it.name.contains("Fiendish Resilience", ignoreCase = true) }
+
+    val hasDarkOnesBlessing: Boolean
+        get() = features.any { it.name.contains("Dark One's Blessing", ignoreCase = true) }
+
+    val hasBastionOfLaw: Boolean
+        get() = features.any { it.name.contains("Bastion of Law", ignoreCase = true) } ||
+            resources.any { it.name.contains("Bastion of Law", ignoreCase = true) }
+
+    val darkOnesBlessingTempHp: Int
+        get() {
+            val warlockLvl = classes.firstOrNull { it.className.contains("Warlock", ignoreCase = true) }?.level ?: totalLevel
+            return (abilityModifier(Ability.CHA) + warlockLvl).coerceAtLeast(1)
+        }
+
+    fun applyLevelUp(
+        classIndex: Int,
+        hpGain: Int,
+        autoUpdateSlots: Boolean = true
+    ): CharacterSheet {
+        val safeIdx = classIndex.coerceIn(0, (classes.size - 1).coerceAtLeast(0))
+        val targetClass = classes.getOrNull(safeIdx) ?: return this
+        val newClassLevel = (targetClass.level + 1).coerceAtMost(20)
+        val updatedClasses = classes.mapIndexed { i, c ->
+            if (i == safeIdx) c.copy(level = newClassLevel) else c
+        }
+        val safeHpGain = hpGain.coerceAtLeast(1)
+        val newMaxHp = combat.maxHp + safeHpGain
+        val newCurrentHp = (combat.currentHp + safeHpGain).coerceAtMost(newMaxHp + combat.tempMaxHpBonus)
+
+        var updatedSc = spellcasting
+        var updatedResources = resources
+        if (autoUpdateSlots && updatedSc != null && updatedSc.enabled) {
+            val clsLower = targetClass.className.lowercase()
+            if (clsLower.contains("warlock")) {
+                val (pactCount, pactLvl) = warlockPactProgression(newClassLevel)
+                updatedSc = updatedSc.copy(
+                    pactMagic = PactMagicSlots(
+                        slotLevel = pactLvl,
+                        maxSlots = pactCount,
+                        usedSlots = (updatedSc.pactMagic?.usedSlots ?: 0).coerceAtMost(pactCount)
+                    )
+                )
+            } else if (clsLower.contains("stregone") || clsLower.contains("sorcerer") ||
+                clsLower.contains("mago") || clsLower.contains("wizard") ||
+                clsLower.contains("chierico") || clsLower.contains("cleric") ||
+                clsLower.contains("druido") || clsLower.contains("druid") ||
+                clsLower.contains("bardo") || clsLower.contains("bard")
+            ) {
+                val fullTable = fullCasterSlotsForLevel(newClassLevel)
+                updatedSc = updatedSc.copy(
+                    standardSlots = fullTable.mapIndexed { idx, max ->
+                        val lvl = idx + 1
+                        val prevUsed = updatedSc?.standardSlots?.find { it.level == lvl }?.usedSlots ?: 0
+                        SpellSlotLevel(lvl, max, prevUsed.coerceAtMost(max))
+                    }
+                )
+                if (clsLower.contains("stregone") || clsLower.contains("sorcerer")) {
+                    updatedResources = updatedResources.map { r ->
+                        if (r.name.contains("Font of Magic", ignoreCase = true)) {
+                            r.copy(max = newClassLevel, current = newClassLevel)
+                        } else r
+                    }
+                }
+            }
+        }
+
+        return copy(
+            classes = updatedClasses,
+            combat = combat.copy(maxHp = newMaxHp, currentHp = newCurrentHp),
+            spellcasting = updatedSc,
+            resources = updatedResources
+        )
+    }
+
+    fun convertSlotToSorceryPoints(slotLevel: Int): CharacterSheet? {
+        val sc = spellcasting ?: return null
+        val slot = sc.standardSlots.find { it.level == slotLevel } ?: return null
+        if (slot.available <= 0) return null
+        val spIdx = resources.indexOfFirst { it.name.contains("Font of Magic", ignoreCase = true) || (it.name.contains("Punti Stregoneria", ignoreCase = true) && !it.name.contains("Adept", ignoreCase = true)) }
+        if (spIdx < 0) return null
+        val spRes = resources[spIdx]
+        val nextSlots = sc.standardSlots.map {
+            if (it.level == slotLevel) it.copy(usedSlots = it.usedSlots + 1) else it
+        }
+        val nextResources = resources.mapIndexed { idx, r ->
+            if (idx == spIdx) r.copy(current = (r.current + slotLevel).coerceAtMost(r.max)) else r
+        }
+        return copy(
+            spellcasting = sc.copy(standardSlots = nextSlots),
+            resources = nextResources
+        )
+    }
+
+    fun createSlotFromSorceryPoints(slotLevel: Int): CharacterSheet? {
+        val cost = fontOfMagicSlotCost(slotLevel) ?: return null
+        val sc = spellcasting ?: return null
+        val spIdx = resources.indexOfFirst { it.name.contains("Font of Magic", ignoreCase = true) || (it.name.contains("Punti Stregoneria", ignoreCase = true) && !it.name.contains("Adept", ignoreCase = true)) }
+        if (spIdx < 0) return null
+        val spRes = resources[spIdx]
+        if (spRes.current < cost) return null
+
+        val existing = sc.standardSlots.find { it.level == slotLevel }
+        val nextSlots = if (existing != null) {
+            sc.standardSlots.map {
+                if (it.level == slotLevel) {
+                    if (it.usedSlots > 0) it.copy(usedSlots = it.usedSlots - 1)
+                    else it.copy(maxSlots = it.maxSlots + 1)
+                } else it
+            }
+        } else {
+            (sc.standardSlots + SpellSlotLevel(slotLevel, 1, 0)).sortedBy { it.level }
+        }
+        val nextResources = resources.mapIndexed { idx, r ->
+            if (idx == spIdx) r.copy(current = (r.current - cost).coerceAtLeast(0)) else r
+        }
+        return copy(
+            spellcasting = sc.copy(standardSlots = nextSlots),
+            resources = nextResources
+        )
+    }
 
     fun spellSaveDc(): Int {
         val sc = spellcasting ?: return 8 + proficiencyBonus
@@ -412,6 +567,7 @@ data class CharacterSheet(
         }
         val recoveredHitDice = (totalLevel / 2).coerceAtLeast(1)
         val newSpent = (combat.hitDiceSpent - recoveredHitDice).coerceAtLeast(0)
+        val newExhaustion = (combat.exhaustionLevel - 1).coerceAtLeast(0)
         return copy(
             combat = combat.copy(
                 currentHp = combat.maxHp,
@@ -422,6 +578,7 @@ data class CharacterSheet(
                 hitDiceSpent = newSpent,
                 deathSaveSuccesses = 0,
                 deathSaveFailures = 0,
+                exhaustionLevel = newExhaustion,
                 concentratingOn = null
             ),
             resources = updatedResources,
@@ -456,8 +613,52 @@ data class GrimoireVault(
     val activeCharacterId: String? = null,
     val activeMapId: String? = null,
     val darkTheme: Boolean = true,
+    val keepScreenOn: Boolean = false,
     val characters: List<CharacterSheet> = emptyList(),
     val maps: List<WorldMapEntry> = emptyList()
 )
+
+fun fontOfMagicSlotCost(slotLevel: Int): Int? = when (slotLevel) {
+    1 -> 2
+    2 -> 3
+    3 -> 5
+    4 -> 6
+    5 -> 7
+    else -> null
+}
+
+fun warlockPactProgression(level: Int): Pair<Int, Int> {
+    val count = when {
+        level <= 1 -> 1
+        level <= 10 -> 2
+        level <= 16 -> 3
+        else -> 4
+    }
+    val slotLevel = ((level + 1) / 2).coerceIn(1, 5)
+    return count to slotLevel
+}
+
+fun fullCasterSlotsForLevel(level: Int): List<Int> = when (level.coerceIn(1, 20)) {
+    1 -> listOf(2)
+    2 -> listOf(3)
+    3 -> listOf(4, 2)
+    4 -> listOf(4, 3)
+    5 -> listOf(4, 3, 2)
+    6 -> listOf(4, 3, 3)
+    7 -> listOf(4, 3, 3, 1)
+    8 -> listOf(4, 3, 3, 2)
+    9 -> listOf(4, 3, 3, 3, 1)
+    10 -> listOf(4, 3, 3, 3, 2)
+    11 -> listOf(4, 3, 3, 3, 2, 1)
+    12 -> listOf(4, 3, 3, 3, 2, 1)
+    13 -> listOf(4, 3, 3, 3, 2, 1, 1)
+    14 -> listOf(4, 3, 3, 3, 2, 1, 1)
+    15 -> listOf(4, 3, 3, 3, 2, 1, 1, 1)
+    16 -> listOf(4, 3, 3, 3, 2, 1, 1, 1)
+    17 -> listOf(4, 3, 3, 3, 2, 1, 1, 1, 1)
+    18 -> listOf(4, 3, 3, 3, 3, 1, 1, 1, 1)
+    19 -> listOf(4, 3, 3, 3, 3, 2, 1, 1, 1)
+    else -> listOf(4, 3, 3, 3, 3, 2, 2, 1, 1)
+}
 
 fun formatSigned(value: Int): String = if (value >= 0) "+$value" else value.toString()

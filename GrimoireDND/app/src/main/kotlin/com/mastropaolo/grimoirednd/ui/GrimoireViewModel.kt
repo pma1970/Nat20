@@ -14,12 +14,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+data class ConcentrationCheckPrompt(
+    val spellName: String,
+    val damageTaken: Int,
+    val dc: Int,
+    val hasAdvantage: Boolean
+)
+
 data class GrimoireUiState(
     val isLoaded: Boolean = false,
     val vault: GrimoireVault = GrimoireVault(),
     val rollHistory: List<DiceRollResult> = emptyList(),
     val rollMode: RollMode = RollMode.NORMAL,
     val latestRollBanner: DiceRollResult? = null,
+    val concentrationPrompt: ConcentrationCheckPrompt? = null,
     val statusMessage: String? = null
 ) {
     val activeCharacter: CharacterSheet?
@@ -85,6 +93,15 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
         persistVault(v.copy(darkTheme = !v.darkTheme))
     }
 
+    fun toggleKeepScreenOn() {
+        val v = _uiState.value.vault
+        val next = !v.keepScreenOn
+        persistVault(
+            v.copy(keepScreenOn = next),
+            statusMessage = if (next) "Schermo sempre acceso attivo" else "Schermo sempre acceso disattivato"
+        )
+    }
+
     fun selectCharacter(id: String) {
         val v = _uiState.value.vault
         if (v.characters.any { it.id == id }) {
@@ -145,6 +162,8 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
     // --- Combat & Vitals ---
 
     fun adjustHp(delta: Int) {
+        val activeBefore = _uiState.value.activeCharacter
+        val concSpell = activeBefore?.combat?.concentratingOn?.takeIf { it.isNotBlank() }
         updateActiveCharacter { char ->
             val c = char.combat
             if (delta < 0) {
@@ -167,6 +186,143 @@ class GrimoireViewModel(application: Application) : AndroidViewModel(application
                     )
                 )
             }
+        }
+        if (delta < 0 && activeBefore != null && concSpell != null) {
+            val dmg = -delta
+            val dc = maxOf(10, dmg / 2)
+            _uiState.update {
+                it.copy(
+                    concentrationPrompt = ConcentrationCheckPrompt(
+                        spellName = concSpell,
+                        damageTaken = dmg,
+                        dc = dc,
+                        hasAdvantage = activeBefore.hasConcentrationAdvantage
+                    )
+                )
+            }
+        }
+    }
+
+    fun dismissConcentrationPrompt() {
+        _uiState.update { it.copy(concentrationPrompt = null) }
+    }
+
+    fun rollConcentrationCheck() {
+        val prompt = _uiState.value.concentrationPrompt ?: return
+        val active = _uiState.value.activeCharacter ?: return
+        val conSave = active.savingThrowBonus(Ability.CON)
+        val mode = if (prompt.hasAdvantage) RollMode.ADVANTAGE else _uiState.value.rollMode
+        val result = DiceRoller.rollD20("TS Concentrazione (${prompt.spellName})", conSave, mode)
+        recordRoll(result)
+        val passed = result.total >= prompt.dc
+        _uiState.update { it.copy(concentrationPrompt = null) }
+        if (passed) {
+            _uiState.update {
+                it.copy(statusMessage = "Concentrazione mantenuta! (${result.total} vs CD ${prompt.dc})")
+            }
+        } else {
+            updateActiveCharacter(statusMessage = "Concentrazione persa su ${prompt.spellName} (${result.total} vs CD ${prompt.dc})") { char ->
+                char.copy(combat = char.combat.copy(concentratingOn = null))
+            }
+        }
+    }
+
+    fun setExhaustionLevel(level: Int) {
+        updateActiveCharacter { char ->
+            char.copy(combat = char.combat.copy(exhaustionLevel = level.coerceIn(0, 6)))
+        }
+    }
+
+    fun setFiendishResilience(damageType: String) {
+        updateActiveCharacter(
+            statusMessage = if (damageType.isBlank()) "Fiendish Resilience azzerata" else "Fiendish Resilience: resistenza a $damageType"
+        ) { char ->
+            char.copy(combat = char.combat.copy(fiendishResilienceType = damageType.trim()))
+        }
+    }
+
+    fun chargeBastionOfLaw(spToSpend: Int) {
+        val spend = spToSpend.coerceIn(1, 5)
+        updateActiveCharacter(statusMessage = "Bastion of Law attivo con ${spend}d8!") { char ->
+            val spIdx = char.resources.indexOfFirst { it.name.contains("Font of Magic", ignoreCase = true) }
+            val bastionIdx = char.resources.indexOfFirst { it.name.contains("Bastion of Law", ignoreCase = true) }
+            if (spIdx < 0 || bastionIdx < 0 || char.resources[spIdx].current < spend) return@updateActiveCharacter char
+            char.copy(
+                resources = char.resources.mapIndexed { idx, r ->
+                    when (idx) {
+                        spIdx -> r.copy(current = (r.current - spend).coerceAtLeast(0))
+                        bastionIdx -> r.copy(current = spend.coerceAtMost(r.max))
+                        else -> r
+                    }
+                }
+            )
+        }
+    }
+
+    fun rollBastionOfLawWard(diceCount: Int) {
+        val active = _uiState.value.activeCharacter ?: return
+        val bastion = active.resources.find { it.name.contains("Bastion of Law", ignoreCase = true) } ?: return
+        val spend = diceCount.coerceIn(1, bastion.current.coerceAtLeast(1))
+        if (bastion.current < spend) return
+        val roll = DiceRoller.rollMultiple("Bastion of Law (Scudo)", spend, 8, 0)
+        recordRoll(roll)
+        updateActiveCharacter(statusMessage = "Bastion of Law riduce il danno di ${roll.total}!") { char ->
+            char.copy(
+                resources = char.resources.map { r ->
+                    if (r.id == bastion.id) r.copy(current = (r.current - spend).coerceAtLeast(0)) else r
+                }
+            )
+        }
+    }
+
+    fun convertSlotToSorceryPoints(slotLevel: Int) {
+        val active = _uiState.value.activeCharacter ?: return
+        val updated = active.convertSlotToSorceryPoints(slotLevel)
+        if (updated != null) {
+            updateActiveCharacter(statusMessage = "Convertito slot ${slotLevel}° → +$slotLevel Punti Stregoneria") { updated }
+        }
+    }
+
+    fun createSlotFromSorceryPoints(slotLevel: Int) {
+        val active = _uiState.value.activeCharacter ?: return
+        val cost = fontOfMagicSlotCost(slotLevel) ?: return
+        val updated = active.createSlotFromSorceryPoints(slotLevel)
+        if (updated != null) {
+            updateActiveCharacter(statusMessage = "Creato slot di ${slotLevel}° livello (-$cost SP)") { updated }
+        }
+    }
+
+    fun levelUpClass(classIndex: Int, hpGain: Int, autoUpdateSlots: Boolean) {
+        updateActiveCharacter(statusMessage = "Livello aumentato! +$hpGain PF max") { char ->
+            char.applyLevelUp(classIndex, hpGain, autoUpdateSlots)
+        }
+    }
+
+    fun saveJournalEntry(entry: CampaignJournalEntry) {
+        updateActiveCharacter { char ->
+            val exists = char.journalEntries.any { it.id == entry.id }
+            val next = if (exists) {
+                char.journalEntries.map { if (it.id == entry.id) entry else it }
+            } else {
+                listOf(entry) + char.journalEntries
+            }
+            char.copy(journalEntries = next)
+        }
+    }
+
+    fun toggleJournalCompleted(entryId: String) {
+        updateActiveCharacter { char ->
+            char.copy(
+                journalEntries = char.journalEntries.map { e ->
+                    if (e.id == entryId) e.copy(completed = !e.completed) else e
+                }
+            )
+        }
+    }
+
+    fun deleteJournalEntry(entryId: String) {
+        updateActiveCharacter { char ->
+            char.copy(journalEntries = char.journalEntries.filterNot { it.id == entryId })
         }
     }
 

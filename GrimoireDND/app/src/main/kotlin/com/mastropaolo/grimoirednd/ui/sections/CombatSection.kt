@@ -38,6 +38,12 @@ fun CombatSectionContent(
     onToggleInspiration: () -> Unit,
     onSetConcentration: (String?) -> Unit,
     onToggleCondition: (String) -> Unit,
+    onSetExhaustion: (Int) -> Unit,
+    onSetFiendishResilience: (String) -> Unit,
+    onConvertSlotToSp: (Int) -> Unit,
+    onCreateSlotFromSp: (Int) -> Unit,
+    onChargeBastion: (Int) -> Unit,
+    onRollBastionWard: (Int) -> Unit,
     onSetDeathSaves: (Int, Int) -> Unit,
     onRollDeathSave: () -> Unit,
     onRollD20: (title: String, mod: Int) -> Unit,
@@ -52,6 +58,10 @@ fun CombatSectionContent(
     var showHpCustomDialog by remember { mutableStateOf(false) }
     var showTempAcDialog by remember { mutableStateOf(false) }
     var showConditionsDialog by remember { mutableStateOf(false) }
+    var showExhaustionDialog by remember { mutableStateOf(false) }
+    var showFiendishDialog by remember { mutableStateOf(false) }
+    var showFontOfMagicDialog by remember { mutableStateOf(false) }
+    var showBastionDialog by remember { mutableStateOf(false) }
     val combat = character.combat
     val effMaxHp = combat.effectiveMaxHp
     val hpRatio = if (effMaxHp > 0) combat.currentHp.toFloat() / effMaxHp.toFloat() else 0f
@@ -292,6 +302,81 @@ fun CombatSectionContent(
                         label = { Text("Condizioni / Conc.") },
                         leadingIcon = { Icon(Icons.Outlined.Shield, null, Modifier.size(16.dp)) }
                     )
+                    FilterChip(
+                        selected = combat.exhaustionLevel > 0,
+                        onClick = { showExhaustionDialog = true },
+                        label = {
+                            Text(
+                                if (combat.exhaustionLevel > 0) "Indebolimento ${combat.exhaustionLevel}/6"
+                                else "Indebolimento"
+                            )
+                        },
+                        leadingIcon = { Icon(Icons.Outlined.BatteryAlert, null, Modifier.size(16.dp)) }
+                    )
+                }
+
+                // Quick Class Actions Strip (Dark One's Blessing, Fiendish Resilience, Font of Magic, Bastion of Law)
+                val showQuickClassBar = character.hasDarkOnesBlessing ||
+                    character.hasFiendishResilience ||
+                    character.hasFontOfMagic ||
+                    character.hasBastionOfLaw
+                if (showQuickClassBar) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (character.hasDarkOnesBlessing) {
+                            val dobTemp = character.darkOnesBlessingTempHp
+                            FilledTonalButton(
+                                onClick = { onSetTempHp(maxOf(combat.tempHp, dobTemp)) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Icon(Icons.Outlined.LocalFireDepartment, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("+$dobTemp PF Temp (Dark One)", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                        if (character.hasFiendishResilience) {
+                            OutlinedButton(
+                                onClick = { showFiendishDialog = true },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Icon(Icons.Outlined.Shield, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    if (combat.fiendishResilienceType.isNotBlank()) "Resilienza: ${combat.fiendishResilienceType}"
+                                    else "Scegli Fiendish Resilience",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                        if (character.hasFontOfMagic) {
+                            FilledTonalButton(
+                                onClick = { showFontOfMagicDialog = true },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Font of Magic (SP ↔ Slot)", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                        if (character.hasBastionOfLaw) {
+                            val wardDice = character.resources.firstOrNull {
+                                it.name.contains("Bastion of Law", ignoreCase = true)
+                            }?.current ?: 0
+                            OutlinedButton(
+                                onClick = { showBastionDialog = true },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Icon(Icons.Outlined.Security, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    if (wardDice > 0) "Bastion of Law (${wardDice}d8)" else "Bastion of Law",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Death Saves (shown automatically when HP == 0 or any saves marked)
@@ -378,7 +463,7 @@ fun CombatSectionContent(
                 }
 
                 // Defenses
-                if (combat.defenses.isNotEmpty()) {
+                if (combat.defenses.isNotEmpty() || combat.fiendishResilienceType.isNotBlank()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
@@ -386,6 +471,14 @@ fun CombatSectionContent(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
+                        if (combat.fiendishResilienceType.isNotBlank()) {
+                            Text(
+                                "• Fiendish Resilience attiva: Resistenza a ${combat.fiendishResilienceType}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                         combat.defenses.forEach { def ->
                             Text("• $def", style = MaterialTheme.typography.bodySmall)
                         }
@@ -490,6 +583,41 @@ fun CombatSectionContent(
             onToggleCondition = onToggleCondition,
             onSetConcentration = onSetConcentration,
             onDismiss = { showConditionsDialog = false }
+        )
+    }
+
+    if (showExhaustionDialog) {
+        com.mastropaolo.grimoirednd.ui.dialogs.ExhaustionDialog(
+            currentLevel = combat.exhaustionLevel,
+            ruleset = character.ruleset,
+            onSelectLevel = onSetExhaustion,
+            onDismiss = { showExhaustionDialog = false }
+        )
+    }
+
+    if (showFiendishDialog) {
+        com.mastropaolo.grimoirednd.ui.dialogs.FiendishResilienceDialog(
+            currentType = combat.fiendishResilienceType,
+            onSelect = onSetFiendishResilience,
+            onDismiss = { showFiendishDialog = false }
+        )
+    }
+
+    if (showFontOfMagicDialog) {
+        com.mastropaolo.grimoirednd.ui.dialogs.FontOfMagicDialog(
+            character = character,
+            onConvertSlotToSp = onConvertSlotToSp,
+            onCreateSlotFromSp = onCreateSlotFromSp,
+            onDismiss = { showFontOfMagicDialog = false }
+        )
+    }
+
+    if (showBastionDialog) {
+        com.mastropaolo.grimoirednd.ui.dialogs.BastionOfLawDialog(
+            character = character,
+            onChargeWard = onChargeBastion,
+            onRollWardDice = onRollBastionWard,
+            onDismiss = { showBastionDialog = false }
         )
     }
 }

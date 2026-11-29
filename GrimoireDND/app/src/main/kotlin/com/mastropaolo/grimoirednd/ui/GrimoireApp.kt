@@ -1,8 +1,11 @@
 package com.mastropaolo.grimoirednd.ui
 
+import android.app.Activity
 import android.net.Uri
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import com.mastropaolo.grimoirednd.data.PdfSheetExporter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -100,6 +103,32 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
         }
     }
 
+    val exportPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri: Uri? ->
+        val active = state.activeCharacter
+        if (uri != null && active != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    PdfSheetExporter.exportToStream(active, out)
+                }
+            }
+        }
+    }
+
+    // Apply Keep Screen On flag dynamically to the Activity window
+    DisposableEffect(state.vault.keepScreenOn) {
+        val window = (context as? Activity)?.window
+        if (state.vault.keepScreenOn) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
     GrimoireDnDTheme(
         darkTheme = state.vault.darkTheme,
         accent = character?.accent ?: CharacterAccent.CRIMSON_FIEND
@@ -115,6 +144,7 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
             state = state,
             character = character,
             onToggleTheme = viewModel::toggleDarkTheme,
+            onToggleKeepScreenOn = viewModel::toggleKeepScreenOn,
             onSelectCharacter = viewModel::selectCharacter,
             onCreateCharacter = viewModel::createCharacter,
             onDuplicateCharacter = viewModel::duplicateCharacter,
@@ -126,7 +156,19 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
             onSetTempAcBonus = viewModel::setTempAcBonus,
             onToggleInspiration = viewModel::toggleInspiration,
             onSetConcentration = viewModel::setConcentration,
+            onRollConcentrationCheck = viewModel::rollConcentrationCheck,
+            onDismissConcentrationPrompt = viewModel::dismissConcentrationPrompt,
             onToggleCondition = viewModel::toggleCondition,
+            onSetExhaustion = viewModel::setExhaustionLevel,
+            onSetFiendishResilience = viewModel::setFiendishResilience,
+            onConvertSlotToSp = viewModel::convertSlotToSorceryPoints,
+            onCreateSlotFromSp = viewModel::createSlotFromSorceryPoints,
+            onChargeBastion = viewModel::chargeBastionOfLaw,
+            onRollBastionWard = viewModel::rollBastionOfLawWard,
+            onLevelUp = viewModel::levelUpClass,
+            onSaveJournalEntry = viewModel::saveJournalEntry,
+            onToggleJournalCompleted = viewModel::toggleJournalCompleted,
+            onDeleteJournalEntry = viewModel::deleteJournalEntry,
             onSetDeathSaves = viewModel::setDeathSaves,
             onRollDeathSave = viewModel::rollDeathSave,
             onToggleSaveProf = viewModel::toggleSavingThrowProficiency,
@@ -163,6 +205,10 @@ fun GrimoireApp(viewModel: GrimoireViewModel = viewModel()) {
                 val safeName = character.name.lowercase().replace(Regex("[^a-z0-9]+"), "_")
                 exportLauncher.launch("scheda_${safeName}.json")
             },
+            onTriggerExportPdf = {
+                val safeName = character.name.lowercase().replace(Regex("[^a-z0-9]+"), "_")
+                exportPdfLauncher.launch("scheda_${safeName}.pdf")
+            },
             onTriggerExportVault = {
                 pendingExportTarget = ExportTarget.FULL_VAULT
                 exportLauncher.launch("nat20_archivio_dnd.json")
@@ -198,6 +244,7 @@ fun GrimoireMainScreen(
     state: GrimoireUiState,
     character: CharacterSheet,
     onToggleTheme: () -> Unit,
+    onToggleKeepScreenOn: () -> Unit,
     onSelectCharacter: (String) -> Unit,
     onCreateCharacter: (String, String, SeedCharacters.NewCharacterTemplate, RulesetEdition) -> Unit,
     onDuplicateCharacter: (String) -> Unit,
@@ -209,7 +256,19 @@ fun GrimoireMainScreen(
     onSetTempAcBonus: (Int, String) -> Unit,
     onToggleInspiration: () -> Unit,
     onSetConcentration: (String?) -> Unit,
+    onRollConcentrationCheck: () -> Unit,
+    onDismissConcentrationPrompt: () -> Unit,
     onToggleCondition: (String) -> Unit,
+    onSetExhaustion: (Int) -> Unit,
+    onSetFiendishResilience: (String) -> Unit,
+    onConvertSlotToSp: (Int) -> Unit,
+    onCreateSlotFromSp: (Int) -> Unit,
+    onChargeBastion: (Int) -> Unit,
+    onRollBastionWard: (Int) -> Unit,
+    onLevelUp: (Int, Int, Boolean) -> Unit,
+    onSaveJournalEntry: (CampaignJournalEntry) -> Unit,
+    onToggleJournalCompleted: (String) -> Unit,
+    onDeleteJournalEntry: (String) -> Unit,
     onSetDeathSaves: (Int, Int) -> Unit,
     onRollDeathSave: () -> Unit,
     onToggleSaveProf: (Ability) -> Unit,
@@ -242,6 +301,7 @@ fun GrimoireMainScreen(
     onDismissRollBanner: () -> Unit,
     onClearStatusMessage: () -> Unit,
     onTriggerExportSingle: () -> Unit,
+    onTriggerExportPdf: () -> Unit,
     onTriggerExportVault: () -> Unit,
     onTriggerImport: () -> Unit,
     onSelectMap: (String) -> Unit,
@@ -263,12 +323,14 @@ fun GrimoireMainScreen(
     var showEditSpellcastingDialog by remember { mutableStateOf(false) }
     var showEditCoinsDialog by remember { mutableStateOf(false) }
     var showEditNotesDialog by remember { mutableStateOf(false) }
+    var showLevelUpDialog by remember { mutableStateOf(false) }
 
     var editingAttack by remember { mutableStateOf<Pair<Boolean, AttackAction?>>(false to null) }
     var editingResource by remember { mutableStateOf<Pair<Boolean, ClassResource?>>(false to null) }
     var editingSpell by remember { mutableStateOf<Pair<Boolean, SpellEntry?>>(false to null) }
     var editingFeature by remember { mutableStateOf<Pair<Boolean, FeatureTrait?>>(false to null) }
     var editingItem by remember { mutableStateOf<Pair<Boolean, InventoryItem?>>(false to null) }
+    var editingJournal by remember { mutableStateOf<Pair<Boolean, CampaignJournalEntry?>>(false to null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(state.statusMessage) {
@@ -350,6 +412,13 @@ fun GrimoireMainScreen(
                         IconButton(onClick = { showEditCharacterDialog = true }) {
                             Icon(Icons.Outlined.Edit, contentDescription = "Modifica scheda")
                         }
+                        IconButton(onClick = onToggleKeepScreenOn) {
+                            Icon(
+                                Icons.Outlined.Lightbulb,
+                                contentDescription = "Schermo sempre acceso",
+                                tint = if (state.vault.keepScreenOn) GoldHighlight else LocalContentColor.current.copy(alpha = 0.65f)
+                            )
+                        }
                         IconButton(onClick = onToggleTheme) {
                             Icon(
                                 if (state.vault.darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
@@ -382,6 +451,17 @@ fun GrimoireMainScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
+                // Automatic Concentration Check Banner on Damage!
+                AnimatedVisibility(visible = state.concentrationPrompt != null) {
+                    state.concentrationPrompt?.let { prompt ->
+                        ConcentrationCheckBanner(
+                            prompt = prompt,
+                            onRollCheck = onRollConcentrationCheck,
+                            onDismiss = onDismissConcentrationPrompt
+                        )
+                    }
+                }
+
                 // Live Dice Roll Result Banner (shown whenever user taps a stat/skill/attack)
                 AnimatedVisibility(visible = state.latestRollBanner != null) {
                     state.latestRollBanner?.let { roll ->
@@ -462,6 +542,12 @@ fun GrimoireMainScreen(
                                                 onToggleInspiration = onToggleInspiration,
                                                 onSetConcentration = onSetConcentration,
                                                 onToggleCondition = onToggleCondition,
+                                                onSetExhaustion = onSetExhaustion,
+                                                onSetFiendishResilience = onSetFiendishResilience,
+                                                onConvertSlotToSp = onConvertSlotToSp,
+                                                onCreateSlotFromSp = onCreateSlotFromSp,
+                                                onChargeBastion = onChargeBastion,
+                                                onRollBastionWard = onRollBastionWard,
                                                 onSetDeathSaves = onSetDeathSaves,
                                                 onRollDeathSave = onRollDeathSave,
                                                 onRollD20 = onRollD20,
@@ -522,6 +608,12 @@ fun GrimoireMainScreen(
                                                 onToggleInspiration = onToggleInspiration,
                                                 onSetConcentration = onSetConcentration,
                                                 onToggleCondition = onToggleCondition,
+                                                onSetExhaustion = onSetExhaustion,
+                                                onSetFiendishResilience = onSetFiendishResilience,
+                                                onConvertSlotToSp = onConvertSlotToSp,
+                                                onCreateSlotFromSp = onCreateSlotFromSp,
+                                                onChargeBastion = onChargeBastion,
+                                                onRollBastionWard = onRollBastionWard,
                                                 onSetDeathSaves = onSetDeathSaves,
                                                 onRollDeathSave = onRollDeathSave,
                                                 onRollD20 = onRollD20,
@@ -594,6 +686,9 @@ fun GrimoireMainScreen(
                                         onEditItem = { editingItem = true to it },
                                         onAdjustItemQty = onAdjustItemQty,
                                         onEditNotes = { showEditNotesDialog = true },
+                                        onAddJournalEntry = { editingJournal = true to null },
+                                        onEditJournalEntry = { editingJournal = true to it },
+                                        onToggleJournalCompleted = onToggleJournalCompleted,
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .verticalScroll(rememberScrollState())
@@ -659,6 +754,12 @@ fun GrimoireMainScreen(
                                 onToggleInspiration = onToggleInspiration,
                                 onSetConcentration = onSetConcentration,
                                 onToggleCondition = onToggleCondition,
+                                onSetExhaustion = onSetExhaustion,
+                                onSetFiendishResilience = onSetFiendishResilience,
+                                onConvertSlotToSp = onConvertSlotToSp,
+                                onCreateSlotFromSp = onCreateSlotFromSp,
+                                onChargeBastion = onChargeBastion,
+                                onRollBastionWard = onRollBastionWard,
                                 onSetDeathSaves = onSetDeathSaves,
                                 onRollDeathSave = onRollDeathSave,
                                 onRollD20 = onRollD20,
@@ -695,6 +796,9 @@ fun GrimoireMainScreen(
                                 onEditItem = { editingItem = true to it },
                                 onAdjustItemQty = onAdjustItemQty,
                                 onEditNotes = { showEditNotesDialog = true },
+                                onAddJournalEntry = { editingJournal = true to null },
+                                onEditJournalEntry = { editingJournal = true to it },
+                                onToggleJournalCompleted = onToggleJournalCompleted,
                                 modifier = Modifier.padding(bottom = 20.dp)
                             )
                         }
@@ -713,6 +817,14 @@ fun GrimoireMainScreen(
             onCreateCharacter = onCreateCharacter,
             onDuplicateCharacter = onDuplicateCharacter,
             onDeleteCharacter = onDeleteCharacter,
+            onOpenLevelUp = {
+                showVaultDialog = false
+                showLevelUpDialog = true
+            },
+            onExportActivePdf = {
+                showVaultDialog = false
+                onTriggerExportPdf()
+            },
             onExportActiveJson = {
                 showVaultDialog = false
                 onTriggerExportSingle()
@@ -876,6 +988,72 @@ fun GrimoireMainScreen(
             },
             onDismiss = { editingItem = false to null }
         )
+    }
+
+    if (showLevelUpDialog) {
+        LevelUpDialog(
+            character = character,
+            onConfirmLevelUp = onLevelUp,
+            onDismiss = { showLevelUpDialog = false }
+        )
+    }
+
+    if (editingJournal.first) {
+        EditJournalEntryDialog(
+            initial = editingJournal.second,
+            onSave = { entry ->
+                onSaveJournalEntry(entry)
+                editingJournal = false to null
+            },
+            onDelete = editingJournal.second?.let { entry ->
+                {
+                    onDeleteJournalEntry(entry.id)
+                    editingJournal = false to null
+                }
+            },
+            onDismiss = { editingJournal = false to null }
+        )
+    }
+}
+
+@Composable
+private fun ConcentrationCheckBanner(
+    prompt: ConcentrationCheckPrompt,
+    onRollCheck: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Surface(
+        color = HpAmberDark.copy(alpha = 0.22f),
+        border = BorderStroke(1.dp, HpAmberDark.copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(Icons.Outlined.AutoAwesome, null, tint = HpAmberDark)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "TS Concentrazione: ${prompt.spellName} (CD ${prompt.dc})",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Danno subito: ${prompt.damageTaken}" + if (prompt.hasAdvantage) " • Vantaggio automatico!" else "",
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+            FilledTonalButton(
+                onClick = onRollCheck,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text("Tira TS COS")
+            }
+            IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                Icon(Icons.Outlined.Close, "Ignora", Modifier.size(16.dp))
+            }
+        }
     }
 }
 
@@ -1055,10 +1233,14 @@ fun GrimoirePhonePreview() {
     GrimoireDnDTheme(darkTheme = true, accent = xam.accent) {
         GrimoireMainScreen(
             state = state, character = xam,
-            onToggleTheme = {}, onSelectCharacter = {}, onCreateCharacter = { _, _, _, _ -> },
+            onToggleTheme = {}, onToggleKeepScreenOn = {}, onSelectCharacter = {}, onCreateCharacter = { _, _, _, _ -> },
             onDuplicateCharacter = {}, onDeleteCharacter = {}, onUpdateCharacter = {},
             onAdjustHp = {}, onSetTempHp = {}, onSetTempMaxHpBonus = {}, onSetTempAcBonus = { _, _ -> }, onToggleInspiration = {}, onSetConcentration = {},
-            onToggleCondition = {}, onSetDeathSaves = { _, _ -> }, onRollDeathSave = {}, onToggleSaveProf = {},
+            onRollConcentrationCheck = {}, onDismissConcentrationPrompt = {},
+            onToggleCondition = {}, onSetExhaustion = {}, onSetFiendishResilience = {},
+            onConvertSlotToSp = {}, onCreateSlotFromSp = {}, onChargeBastion = {}, onRollBastionWard = {},
+            onLevelUp = { _, _, _ -> }, onSaveJournalEntry = {}, onToggleJournalCompleted = {}, onDeleteJournalEntry = {},
+            onSetDeathSaves = { _, _ -> }, onRollDeathSave = {}, onToggleSaveProf = {},
             onCycleSkillProf = {}, onAdjustResource = { _, _ -> }, onSaveResource = {},
             onDeleteResource = {}, onTogglePactSlot = {}, onToggleStandardSlot = { _, _ -> },
             onCastSpell = { _, _, _ -> }, onToggleSpellPrepared = {}, onSaveSpell = {},
@@ -1068,7 +1250,7 @@ fun GrimoirePhonePreview() {
             onUpdateNotes = { _, _ -> }, onShortRest = { _, _ -> }, onLongRest = {},
             onChangeRollMode = {}, onRollD20 = { _, _ -> }, onRollFormula = { _, _ -> },
             onRollCustomDice = { _, _, _ -> }, onDismissRollBanner = {}, onClearStatusMessage = {},
-            onTriggerExportSingle = {}, onTriggerExportVault = {}, onTriggerImport = {},
+            onTriggerExportSingle = {}, onTriggerExportPdf = {}, onTriggerExportVault = {}, onTriggerImport = {},
             onSelectMap = {}, onSetPartyLocation = { _, _, _, _ -> },
             onAddMapPin = { _, _, _, _, _, _ -> }, onDeleteMapPin = { _, _ -> },
             onTriggerImportMap = {}, onDeleteCustomMap = {}
@@ -1087,10 +1269,14 @@ fun GrimoireTabletPreview() {
     GrimoireDnDTheme(darkTheme = true, accent = crono.accent) {
         GrimoireMainScreen(
             state = state, character = crono,
-            onToggleTheme = {}, onSelectCharacter = {}, onCreateCharacter = { _, _, _, _ -> },
+            onToggleTheme = {}, onToggleKeepScreenOn = {}, onSelectCharacter = {}, onCreateCharacter = { _, _, _, _ -> },
             onDuplicateCharacter = {}, onDeleteCharacter = {}, onUpdateCharacter = {},
             onAdjustHp = {}, onSetTempHp = {}, onSetTempMaxHpBonus = {}, onSetTempAcBonus = { _, _ -> }, onToggleInspiration = {}, onSetConcentration = {},
-            onToggleCondition = {}, onSetDeathSaves = { _, _ -> }, onRollDeathSave = {}, onToggleSaveProf = {},
+            onRollConcentrationCheck = {}, onDismissConcentrationPrompt = {},
+            onToggleCondition = {}, onSetExhaustion = {}, onSetFiendishResilience = {},
+            onConvertSlotToSp = {}, onCreateSlotFromSp = {}, onChargeBastion = {}, onRollBastionWard = {},
+            onLevelUp = { _, _, _ -> }, onSaveJournalEntry = {}, onToggleJournalCompleted = {}, onDeleteJournalEntry = {},
+            onSetDeathSaves = { _, _ -> }, onRollDeathSave = {}, onToggleSaveProf = {},
             onCycleSkillProf = {}, onAdjustResource = { _, _ -> }, onSaveResource = {},
             onDeleteResource = {}, onTogglePactSlot = {}, onToggleStandardSlot = { _, _ -> },
             onCastSpell = { _, _, _ -> }, onToggleSpellPrepared = {}, onSaveSpell = {},
@@ -1100,7 +1286,7 @@ fun GrimoireTabletPreview() {
             onUpdateNotes = { _, _ -> }, onShortRest = { _, _ -> }, onLongRest = {},
             onChangeRollMode = {}, onRollD20 = { _, _ -> }, onRollFormula = { _, _ -> },
             onRollCustomDice = { _, _, _ -> }, onDismissRollBanner = {}, onClearStatusMessage = {},
-            onTriggerExportSingle = {}, onTriggerExportVault = {}, onTriggerImport = {},
+            onTriggerExportSingle = {}, onTriggerExportPdf = {}, onTriggerExportVault = {}, onTriggerImport = {},
             onSelectMap = {}, onSetPartyLocation = { _, _, _, _ -> },
             onAddMapPin = { _, _, _, _, _, _ -> }, onDeleteMapPin = { _, _ -> },
             onTriggerImportMap = {}, onDeleteCustomMap = {}
