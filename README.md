@@ -2,7 +2,7 @@
 
 Ecosistema **100% locale e offline** per gestire le schede personaggio di D&D 5e (**2014 + 2024 + Homebrew**) su **Android** (app nativa in Kotlin + Jetpack Compose Material 3) e su **iPhone, iPad, PC e Mac** (Web App / PWA offline su **[https://pma1970.github.io/Nat20/](https://pma1970.github.io/Nat20/)**), senza alcun server esterno.
 
-- **Ultima Release APK Android (`v1.2.0`)**: [Scarica da GitHub Releases](https://github.com/pma1970/Nat20/releases/latest)
+- **Ultima Release APK Android (`v1.2.1`)**: [Scarica da GitHub Releases](https://github.com/pma1970/Nat20/releases/latest)
 - **Web App / PWA (iOS, iPadOS, PC, Mac, Android)**: [https://pma1970.github.io/Nat20/](https://pma1970.github.io/Nat20/)
 
 ---
@@ -16,7 +16,7 @@ Nella cartella [`web/`](web/) è presente la **Single Page Application / Progres
 ---
 
 ## Funzionalità principali
-- **100% Locale & Offline**: nessun permesso `INTERNET`, nessuna dipendenza CDN esterna, archivio salvato in locale (`grimoire_vault.json` su Android / `localStorage` + `IndexedDB` su Web) con **Export / Import JSON 1:1 intercambiabile tra Android e Web** ed **Export Scheda in PDF A4**.
+- **100% Locale & Offline**: nessun permesso `INTERNET`, nessuna dipendenza CDN esterna, archivio salvato in locale (`grimoire_vault.json` su Android / `localStorage` + `IndexedDB` su Web) con **Export / Import JSON 1:1 intercambiabile tra Android e Web** ed **Export Dossier PDF A4 integrale** (senza dati troncati: identità completa, stato combattimento, caratteristiche, TS, tutte le 18 abilità, attacchi, risorse, grimorio completo con componenti e descrizioni integrali, tratti/talenti, competenze, zaino con pesi/note, profilo completo e Diario di Campagna).
 - **Layout adattivo Smartphone + Tablet**:
   - **Smartphone (`< 600 dp`)**: barra vitale sempre visibile + 5 tab (*Scheda, Azione, Magia, Tratti, Zaino*) + icone **Compendio** e **Mappe** in alto.
   - **Tablet (`>= 600 dp` / `>= 840 dp`)**: menu laterale sinistro (`NavigationRail`) con **icona Nat20** per aprire l'*Archivio Personaggi* (con versione app sempre visibile), **Vista Tavolo panoramica a 2 o 3 colonne**, Grimorio, **Compendio**, Tratti, Zaino & Storia e **Mappe**.

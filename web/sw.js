@@ -1,5 +1,5 @@
 // Nat20 Offline-First PWA Service Worker
-const CACHE_NAME = 'nat20-pwa-v9';
+const CACHE_NAME = 'nat20-pwa-v10';
 const ASSETS = [
   './',
   './index.html',

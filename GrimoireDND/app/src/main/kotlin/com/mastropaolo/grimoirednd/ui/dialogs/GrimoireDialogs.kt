@@ -393,7 +393,7 @@ fun CharacterVaultDialog(
     val appVersion = remember(ctx) {
         runCatching {
             ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
-        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "1.2.0"
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "1.2.1"
     }
 
     AlertDialog(

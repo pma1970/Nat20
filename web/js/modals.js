@@ -1,12 +1,14 @@
 // All Modals & Editors for Nat20 Web SPA
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.2.1';
 import { icon } from './icons.js';
 import { esc } from './sections.js';
 import {
   ABILITIES, ABILITY_MAP, SKILLS, ACCENTS, RULESET_LABELS, STANDARD_CONDITIONS, DAMAGE_TYPES,
   CHARACTER_TEMPLATES, SORCERY_SLOT_COST,
   classSummary, effectiveMaxHp, effectiveArmorClass, hitDiceAvailable, hitDiceSummary,
-  abilityModifier, proficiencyBonus, formatSigned
+  abilityModifier, proficiencyBonus, formatSigned,
+  savingThrowBonus, skillBonus, passiveScore, initiativeBonus, totalLevel,
+  spellSaveDc, spellAttackBonus, totalWeightLb, carryCapacityLb, attunedItemCount
 } from './dnd-logic.js';
 import { getLandmarksForMap } from './maps-ui.js';
 
@@ -644,41 +646,255 @@ export function renderModal(state) {
   }
 }
 
+const RECOVERY_LABELS_PRINT = { SHORT_REST: 'Riposo Breve', LONG_REST: 'Riposo Lungo', DAWN: "All'Alba", MANUAL: 'Manuale' };
+const FEATURE_CAT_LABELS_PRINT = { CLASS: 'Classe', SUBCLASS: 'Sottoclasse', INVOCATION_METAMAGIC: 'Invocazioni / Metamagia', SPECIES: 'Specie / Razza', FEAT: 'Talenti', HOMEBREW: 'Homebrew' };
+const ATTACK_CAT_LABELS_PRINT = { WEAPON: 'Arma', CANTRIP: 'Trucchetto', SPECIAL: 'Speciale' };
+const JOURNAL_CAT_LABELS_PRINT = { SESSION: 'Sessione', NPC: 'PNG', QUEST: 'Missione' };
+
+function printSkillSym(level) {
+  if (level === 'EXPERTISE') return '★';
+  if (level === 'PROFICIENT') return '●';
+  if (level === 'HALF') return '½';
+  return '○';
+}
+
 export function renderPrintSheet(ch) {
   if (!ch) return '';
+  const c = ch.combat || {};
   const sc = ch.spellcasting;
+  const inv = ch.inventory || { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, items: [] };
+  const prof = ch.proficiencies || {};
+  const p = ch.profile || {};
+  const nowStr = new Date().toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
+
+  const classesDetailed = (ch.classes || []).map(cl =>
+    `${cl.className} ${cl.level}${cl.subclassName ? ` (${cl.subclassName})` : ''} [d${cl.hitDie || 8}]`
+  ).join(' / ');
+  const metaLine = [
+    ch.background ? `Background: ${ch.background}` : '',
+    ch.alignment ? `Allineamento: ${ch.alignment}` : '',
+    ch.faith ? `Fede: ${ch.faith}` : '',
+    ch.size ? `Taglia: ${ch.size}` : '',
+    ch.experienceText ? `PE: ${ch.experienceText}` : ''
+  ].filter(Boolean).join(' • ');
+
+  const combatDetails = [];
+  if (c.armorClassNote || c.tempAcBonus) {
+    const parts = [
+      `CA base ${c.armorClass ?? 10}`,
+      c.armorClassNote || '',
+      c.tempAcBonus ? `Bonus temp ${formatSigned(c.tempAcBonus)}${c.tempAcLabel ? ` (${c.tempAcLabel})` : ''}` : ''
+    ].filter(Boolean);
+    combatDetails.push(`<div><strong>Dettaglio CA:</strong> ${esc(parts.join(' • '))}</div>`);
+  }
+  if (c.tempMaxHpBonus || c.tempHp) {
+    const parts = [
+      `PF Max base ${c.maxHp ?? 10}`,
+      c.tempMaxHpBonus ? `Bonus Max/Aid ${formatSigned(c.tempMaxHpBonus)}` : '',
+      c.tempHp ? `PF Temporanei +${c.tempHp}` : ''
+    ].filter(Boolean);
+    combatDetails.push(`<div><strong>Dettaglio PF:</strong> ${esc(parts.join(' • '))}</div>`);
+  }
+  if ((c.speedText || '').includes('(') || (c.speedText || '').includes(',')) {
+    combatDetails.push(`<div><strong>Velocità completa:</strong> ${esc(c.speedText)}</div>`);
+  }
+  if (c.concentratingOn) {
+    combatDetails.push(`<div class="print-alert">CONCENTRAZIONE ATTIVA: ${esc(c.concentratingOn)}</div>`);
+  }
+  if ((c.conditions || []).length) {
+    combatDetails.push(`<div class="print-alert">Condizioni attive: ${esc(c.conditions.join(', '))}</div>`);
+  }
+  if ((c.exhaustionLevel || 0) > 0) {
+    combatDetails.push(`<div class="print-alert">Indebolimento attivo: Livello ${c.exhaustionLevel}/6</div>`);
+  }
+  if ((c.currentHp ?? 1) <= 0 || (c.deathSaveSuccesses || 0) > 0 || (c.deathSaveFailures || 0) > 0) {
+    combatDetails.push(`<div><strong>TS contro la Morte:</strong> Successi ${c.deathSaveSuccesses || 0}/3 • Fallimenti ${c.deathSaveFailures || 0}/3</div>`);
+  }
+
+  const defenses = [...(c.defenses || [])];
+  if (c.fiendishResilienceType) defenses.push(`Fiendish Resilience attiva: ${c.fiendishResilienceType}`);
+
+  // Spells grouped by level
+  let spellSectionHtml = '';
+  if (sc && (sc.enabled || (sc.spells || []).length)) {
+    const spells = [...(sc.spells || [])].sort((a, b) => (a.level - b.level) || a.name.localeCompare(b.name));
+    const groups = new Map();
+    for (const sp of spells) {
+      if (!groups.has(sp.level)) groups.set(sp.level, []);
+      groups.get(sp.level).push(sp);
+    }
+    const pactHtml = sc.pactMagic
+      ? `<div><strong>Pact Magic (Riposo Breve):</strong> ${Math.max(0, sc.pactMagic.maxSlots - (sc.pactMagic.usedSlots || 0))}/${sc.pactMagic.maxSlots} slot di ${sc.pactMagic.slotLevel}° livello</div>`
+      : '';
+    const stdSlots = (sc.standardSlots || []).filter(s => s.maxSlots > 0);
+    const stdHtml = stdSlots.length
+      ? `<div><strong>Slot Incantesimo Standard (Riposo Lungo):</strong> ${stdSlots.map(s => `${s.level}° liv.: ${Math.max(0, s.maxSlots - (s.usedSlots || 0))}/${s.maxSlots}`).join(' | ')}</div>`
+      : '';
+    const groupsHtml = [...groups.entries()].map(([lvl, list]) => `
+      <div class="print-subhead">${lvl === 0 ? `Trucchetti (${list.length})` : `Incantesimi di ${lvl}° Livello (${list.length})`}</div>
+      ${list.map(sp => {
+        const prepTag = sp.level === 0 ? '' : sp.alwaysPrepared ? ' [Sempre Prep.]' : sp.prepared ? ' [Prep.]' : ' [Non prep.]';
+        const flags = [sp.ritual ? '[Rituale]' : '', sp.concentration ? '[Conc.]' : ''].filter(Boolean).join(' ');
+        const meta = [
+          sp.castingTime ? `Lancio: ${sp.castingTime}` : '',
+          sp.range ? `Gittata: ${sp.range}` : '',
+          sp.components ? `Comp.: ${sp.components}` : '',
+          sp.duration ? `Durata: ${sp.duration}` : '',
+          sp.saveOrAttack ? `TS/Att.: ${sp.saveOrAttack}` : '',
+          sp.damageFormula ? `Dadi: ${sp.damageFormula}` : ''
+        ].filter(Boolean).join(' • ');
+        const notesDiff = sp.notes && sp.notes.trim() !== (sp.description || '').trim();
+        return `
+          <div class="print-entry">
+            <div class="print-entry-head">• ${esc(sp.name)}${prepTag}${flags ? ` ${flags}` : ''}${sp.source ? ` — ${esc(sp.source)}` : ''}</div>
+            ${meta ? `<div class="print-entry-meta">${esc(meta)}</div>` : ''}
+            ${notesDiff ? `<div class="print-entry-desc"><strong>Sintesi:</strong> ${esc(sp.notes)}</div>` : ''}
+            ${sp.description ? `<div class="print-entry-desc">${esc(sp.description)}</div>` : ''}
+          </div>`;
+      }).join('')}
+    `).join('');
+
+    spellSectionHtml = `
+      <div class="print-section-title">Grimorio Completo — ${esc(sc.classLabel || 'Magia')} (${ABILITY_MAP[sc.ability]?.shortIt || sc.ability} • CD ${spellSaveDc(ch)} • Attacco ${formatSigned(spellAttackBonus(ch))} • ${spells.length} incantesimi)</div>
+      ${pactHtml}${stdHtml}${groupsHtml}`;
+  }
+
+  // Profile blocks
+  const profileBlocks = [
+    ['Aspetto Fisico', p.appearance],
+    ['Tratti di Personalità', p.personalityTraits],
+    ['Ideali', p.ideals],
+    ['Legami', p.bonds],
+    ['Difetti', p.flaws],
+    ['Alleati & Organizzazioni', p.allies],
+    ['Storia del Personaggio', p.backstory],
+    ['Appunti di Sessione', p.sessionNotes]
+  ].filter(([, val]) => val && val.trim());
+
+  const journal = ch.journalEntries || [];
+
   return `
     <div class="print-header">
       <div>
-        <h1 style="margin:0;font-family:Georgia,serif">${esc(ch.name)}</h1>
-        <div>${esc(ch.species)} • ${esc(classSummary(ch))} • ${RULESET_LABELS[ch.ruleset] || ch.ruleset}</div>
+        <h1>${esc(ch.name)}${ch.heroicInspiration ? ' ★' : ''}</h1>
+        <div><strong>${esc(classesDetailed)}${ch.species ? ` • ${esc(ch.species)}` : ''}</strong></div>
+        ${metaLine ? `<div class="print-muted">${esc(metaLine)}</div>` : ''}
       </div>
       <div style="text-align:right">
-        <div><strong>CA:</strong> ${effectiveArmorClass(ch)} • <strong>PF:</strong> ${ch.combat.currentHp}/${effectiveMaxHp(ch)} • <strong>Vel.:</strong> ${esc(ch.combat.speedText)}</div>
-        <div><strong>CD Magia:</strong> ${sc ? (8 + abilityModifier(ch, sc.ability) + Math.floor(((ch.classes.reduce((a, b) => a + b.level, 0)) - 1) / 4) + 2) : '—'} • <strong>Giocatore:</strong> ${esc(ch.playerName)}</div>
+        <div class="print-muted">Nat20 v${APP_VERSION} • ${esc(RULESET_LABELS[ch.ruleset] || ch.ruleset)}${ch.playerName ? ` • ${esc(ch.playerName)}` : ''}</div>
+        ${ch.heroicInspiration ? `<div class="print-alert">★ Ispirazione Eroica attiva</div>` : ''}
+        <div class="print-muted">Esportato il ${esc(nowStr)}</div>
       </div>
     </div>
-    <div class="print-grid">
-      <div class="print-box">
-        <h4>Caratteristiche</h4>
-        <div style="display:grid;grid-template-columns:repeat(6,1fr);text-align:center;gap:4px">
-          ${ABILITIES.map(a => `<div><strong>${a.shortIt}</strong><div>${formatSigned(abilityModifier(ch, a.key))}</div><small>${ch.abilityScores[a.key] ?? 10}</small></div>`).join('')}
-        </div>
-      </div>
-      <div class="print-box">
-        <h4>Attacchi</h4>
-        ${(ch.attacks || []).map(a => `<div><strong>${esc(a.name)}</strong>: ${esc(a.hitBonus)} • ${esc(a.damage)} ${esc(a.damageType)}</div>`).join('') || '—'}
-      </div>
-      <div class="print-box">
-        <h4>Incantesimi (${sc ? (sc.spells || []).length : 0})</h4>
-        ${sc ? (sc.spells || []).map(s => `<div><strong>[L${s.level}] ${esc(s.name)}</strong> (${esc(s.castingTime)}, ${esc(s.range)})${s.damageFormula ? ` — ${esc(s.damageFormula)}` : ''}</div>`).join('') : '—'}
-      </div>
-      <div class="print-box">
-        <h4>Tratti & Equipaggiamento</h4>
-        ${(ch.features || []).map(f => `<div>• <strong>${esc(f.name)}</strong></div>`).join('')}
-        <hr style="border:0;border-top:1px solid #ddd;margin:6px 0">
-        <div><strong>Monete:</strong> ${ch.inventory?.gp || 0} MO, ${ch.inventory?.sp || 0} MA, ${ch.inventory?.cp || 0} MR</div>
-        ${(ch.inventory?.items || []).map(i => `<div>• ${esc(i.name)} (x${i.quantity})</div>`).join('')}
-      </div>
+
+    <div class="print-vitals">
+      <div class="print-tile"><div class="lbl">CA</div><div class="val">${effectiveArmorClass(ch)}${c.tempAcBonus ? ` (${formatSigned(c.tempAcBonus)})` : ''}</div></div>
+      <div class="print-tile"><div class="lbl">PF</div><div class="val">${c.currentHp ?? 0}/${effectiveMaxHp(ch)}${c.tempHp ? ` (+${c.tempHp})` : ''}</div></div>
+      <div class="print-tile"><div class="lbl">Iniziativa</div><div class="val">${formatSigned(initiativeBonus(ch))}</div></div>
+      <div class="print-tile"><div class="lbl">Velocità</div><div class="val">${esc((c.speedText || '9 m').split(' (')[0])}</div></div>
+      <div class="print-tile"><div class="lbl">Competenza</div><div class="val">${formatSigned(proficiencyBonus(ch))}</div></div>
+      <div class="print-tile"><div class="lbl">Dadi Vita</div><div class="val">${hitDiceAvailable(ch)}/${totalLevel(ch)} (${esc(hitDiceSummary(ch))})</div></div>
+    </div>
+    ${combatDetails.join('')}
+
+    <div class="print-section-title">Caratteristiche, Tiri Salvezza, Difese &amp; Sensi</div>
+    <div class="print-abilities">
+      ${ABILITIES.map(a => {
+        const isProf = (ch.savingThrowProficiencies || []).includes(a.key);
+        return `
+          <div class="print-tile">
+            <div class="lbl">${a.shortIt} (${ch.abilityScores?.[a.key] ?? 10})</div>
+            <div class="val">${formatSigned(abilityModifier(ch, a.key))}</div>
+            <div>TS ${isProf ? '●' : '○'} ${formatSigned(savingThrowBonus(ch, a.key))}</div>
+          </div>`;
+      }).join('')}
+    </div>
+    ${ch.savingThrowNotes ? `<div><strong>Note Tiri Salvezza:</strong> ${esc(ch.savingThrowNotes)}</div>` : ''}
+    ${defenses.length ? `<div><strong>Difese &amp; Resistenze:</strong> ${esc(defenses.join(' • '))}</div>` : ''}
+    <div class="print-muted">
+      <strong>Passivi:</strong> Percezione ${passiveScore(ch, 'PERCEPTION')} • Intuizione ${passiveScore(ch, 'INSIGHT')} • Indagare ${passiveScore(ch, 'INVESTIGATION')}
+      ${(c.senses || []).length ? ` | <strong>Sensi:</strong> ${esc(c.senses.join(', '))}` : ''}
+    </div>
+
+    <div class="print-section-title">Abilità</div>
+    <div class="print-skills">
+      ${SKILLS.map(s => {
+        const lvl = ch.skillProficiencies?.[s.key] || 'NONE';
+        const extra = ch.customSkillBonuses?.[s.key];
+        return `<div>${printSkillSym(lvl)} ${esc(s.nameIt)} (${ABILITY_MAP[s.ability]?.shortIt || s.ability}): <strong>${formatSigned(skillBonus(ch, s))}</strong>${extra ? ` <span class="print-muted">[extra ${formatSigned(extra)}]</span>` : ''}</div>`;
+      }).join('')}
+    </div>
+    <div class="print-muted">Legenda: ○ Nessuna • ½ Mezza • ● Competenza • ★ Maestria</div>
+
+    ${(ch.attacks || []).length ? `
+      <div class="print-section-title">Attacchi &amp; Trucchetti (${ch.attacks.length})</div>
+      ${ch.attacks.map(a => `
+        <div class="print-entry">
+          <div class="print-entry-head">• ${esc(a.name)} [${ATTACK_CAT_LABELS_PRINT[a.category] || a.category || 'Arma'}] — Colpire: ${esc(a.hitBonus)} | Danni: ${esc(a.damage)} ${esc(a.damageType || '')}</div>
+          ${a.notes ? `<div class="print-entry-desc">${esc(a.notes)}</div>` : ''}
+        </div>`).join('')}
+    ` : ''}
+
+    ${(ch.resources || []).length ? `
+      <div class="print-section-title">Risorse &amp; Usi Limitati (${ch.resources.length})</div>
+      ${ch.resources.map(r => `
+        <div class="print-entry">
+          <div class="print-entry-head">• ${esc(r.name)}${r.category ? ` [${esc(r.category)}]` : ''} — ${r.current}/${r.max} (${RECOVERY_LABELS_PRINT[r.recovery] || r.recovery || 'Riposo Lungo'})</div>
+          ${r.description ? `<div class="print-entry-desc">${esc(r.description)}</div>` : ''}
+        </div>`).join('')}
+    ` : ''}
+
+    ${spellSectionHtml}
+
+    ${(ch.features || []).length ? `
+      <div class="print-section-title">Capacità, Tratti, Invocazioni &amp; Talenti (${ch.features.length})</div>
+      ${ch.features.map(f => {
+        const meta = [FEATURE_CAT_LABELS_PRINT[f.category] || f.category, f.source, f.actionType].filter(Boolean).join(' • ');
+        return `
+          <div class="print-entry">
+            <div class="print-entry-head">• ${esc(f.name)}${meta ? ` [${esc(meta)}]` : ''}</div>
+            ${f.description ? `<div class="print-entry-desc">${esc(f.description)}</div>` : ''}
+          </div>`;
+      }).join('')}
+    ` : ''}
+
+    <div class="print-section-title">Competenze, Monete &amp; Zaino</div>
+    ${prof.armor ? `<div><strong>Armature:</strong> ${esc(prof.armor)}</div>` : ''}
+    ${prof.weapons ? `<div><strong>Armi:</strong> ${esc(prof.weapons)}</div>` : ''}
+    ${prof.tools ? `<div><strong>Strumenti:</strong> ${esc(prof.tools)}</div>` : ''}
+    ${prof.languages ? `<div><strong>Linguaggi:</strong> ${esc(prof.languages)}</div>` : ''}
+    <div style="margin-top:4px"><strong>Monete:</strong> ${inv.pp || 0} PP • ${inv.gp || 0} MO (GP) • ${inv.ep || 0} ME (EP) • ${inv.sp || 0} MA (SP) • ${inv.cp || 0} MR (CP)</div>
+    <div class="print-muted" style="margin-bottom:4px">Peso trasportato: ${totalWeightLb(ch).toFixed(1)} / ${Math.round(carryCapacityLb(ch))} lb. | Oggetti Sintonizzati: ${attunedItemCount(ch)}/3 | Totale voci: ${(inv.items || []).length}</div>
+    ${(inv.items || []).map(i => {
+      const w = (i.weightLb || 0) > 0 ? ` (${((i.weightLb || 0) * Math.max(1, i.quantity || 1)).toFixed(1)} lb.)` : '';
+      const tags = `${i.equipped ? ' [Equip.]' : ''}${i.attuned ? ' [Sint.]' : ''}`;
+      return `
+        <div class="print-entry">
+          <div class="print-entry-head">• ${esc(i.name)} ×${i.quantity || 1}${w}${tags}</div>
+          ${i.notes ? `<div class="print-entry-desc">${esc(i.notes)}</div>` : ''}
+        </div>`;
+    }).join('')}
+
+    ${profileBlocks.length ? `
+      <div class="print-section-title">Profilo, Personalità &amp; Storia del Personaggio</div>
+      ${profileBlocks.map(([title, val]) => `
+        <div class="print-entry">
+          <div class="print-entry-head">${esc(title)}</div>
+          <div class="print-entry-desc">${esc(val)}</div>
+        </div>`).join('')}
+    ` : ''}
+
+    ${journal.length ? `
+      <div class="print-section-title">Diario di Campagna (${journal.length} voci)</div>
+      ${journal.map(e => `
+        <div class="print-entry">
+          <div class="print-entry-head">• [${JOURNAL_CAT_LABELS_PRINT[e.category] || e.category}] ${esc(e.title)}${e.dateLabel ? ` • ${esc(e.dateLabel)}` : ''}${e.completed ? ' [Completata]' : ''}</div>
+          ${e.content ? `<div class="print-entry-desc">${esc(e.content)}</div>` : ''}
+        </div>`).join('')}
+    ` : ''}
+
+    <div class="print-footer">
+      <span>Nat20 v${APP_VERSION} • ${esc(ch.name)} (${esc(classSummary(ch))})</span>
+      <span>Esportato il ${esc(nowStr)}</span>
     </div>`;
 }
