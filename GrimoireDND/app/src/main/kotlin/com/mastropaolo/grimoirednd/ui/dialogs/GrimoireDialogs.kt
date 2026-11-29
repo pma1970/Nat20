@@ -3,8 +3,6 @@ package com.mastropaolo.grimoirednd.ui.dialogs
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,8 +47,10 @@ fun DiceRollerDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Advantage / Normal / Disadvantage selector
                 Row(
@@ -145,11 +145,8 @@ fun DiceRollerDialog(
                 if (history.isNotEmpty()) {
                     HorizontalDivider()
                     Text("Cronologia Tiri", style = MaterialTheme.typography.labelLarge)
-                    LazyColumn(
-                        modifier = Modifier.heightIn(max = 200.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(history, key = { it.id }) { roll ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        history.take(20).forEach { roll ->
                             val accentColor = when {
                                 roll.isNat20 -> GoldHighlight
                                 roll.isNat1 -> HpRedDark
@@ -392,6 +389,13 @@ fun CharacterVaultDialog(
         )
     }
 
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val appVersion = remember(ctx) {
+        runCatching {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "1.2.0"
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -400,71 +404,78 @@ fun CharacterVaultDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Archivio Personaggi")
-                FilledTonalButton(onClick = { showCreateForm = true }) {
-                    Icon(Icons.Outlined.PersonAdd, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Nuovo")
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Archivio Personaggi")
+                    Text(
+                        text = "Nat20 v$appVersion (Android) • 100% Offline",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                FilledTonalButton(
+                    onClick = { showCreateForm = true },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Outlined.PersonAdd, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Nuovo", style = MaterialTheme.typography.labelMedium)
                 }
             }
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 280.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(vault.characters, key = { it.id }) { char ->
-                        val isActive = char.id == vault.activeCharacterId
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isActive) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
-                                }
-                            ),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onSelectCharacter(char.id)
-                                    onDismiss()
-                                }
+                vault.characters.forEach { char ->
+                    val isActive = char.id == vault.activeCharacterId
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isActive) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            }
+                        ),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onSelectCharacter(char.id)
+                                onDismiss()
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(char.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        "${char.species} • ${char.classSummary}",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                    Text(
-                                        "PF ${char.combat.currentHp}/${char.combat.effectiveMaxHp} • CA ${char.combat.effectiveArmorClass} • ${char.ruleset.label}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                IconButton(onClick = { renamingCharacter = char }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Outlined.Edit, "Rinomina", Modifier.size(18.dp))
-                                }
-                                IconButton(onClick = { onDuplicateCharacter(char.id) }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Outlined.ContentCopy, "Duplica", Modifier.size(18.dp))
-                                }
-                                if (vault.characters.size > 1) {
-                                    IconButton(onClick = { deletingCharacter = char }, modifier = Modifier.size(32.dp)) {
-                                        Icon(Icons.Outlined.Delete, "Elimina", tint = HpRedDark, modifier = Modifier.size(18.dp))
-                                    }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(char.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${char.species} • ${char.classSummary}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Text(
+                                    "PF ${char.combat.currentHp}/${char.combat.effectiveMaxHp} • CA ${char.combat.effectiveArmorClass} • ${char.ruleset.label}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { renamingCharacter = char }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Outlined.Edit, "Rinomina", Modifier.size(18.dp))
+                            }
+                            IconButton(onClick = { onDuplicateCharacter(char.id) }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Outlined.ContentCopy, "Duplica", Modifier.size(18.dp))
+                            }
+                            if (vault.characters.size > 1) {
+                                IconButton(onClick = { deletingCharacter = char }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Outlined.Delete, "Elimina", tint = HpRedDark, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -476,12 +487,20 @@ fun CharacterVaultDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilledTonalButton(onClick = onOpenLevelUp, modifier = Modifier.weight(1f)) {
+                    FilledTonalButton(
+                        onClick = onOpenLevelUp,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
                         Icon(Icons.Outlined.ArrowUpward, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Sali di Livello", style = MaterialTheme.typography.labelMedium)
                     }
-                    FilledTonalButton(onClick = onExportActivePdf, modifier = Modifier.weight(1f)) {
+                    FilledTonalButton(
+                        onClick = onExportActivePdf,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
                         Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Esporta PDF", style = MaterialTheme.typography.labelMedium)
@@ -490,44 +509,38 @@ fun CharacterVaultDialog(
 
                 HorizontalDivider()
                 Text("Backup & Trasferimento Locale (JSON)", style = MaterialTheme.typography.labelLarge)
-                Text(
-                    "Esporta un file .json per copiarlo tra smartphone e tablet senza server esterni.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    OutlinedButton(onClick = onExportActiveJson, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = onExportActiveJson,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
                         Icon(Icons.Outlined.UploadFile, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Esporta PG", style = MaterialTheme.typography.labelMedium)
                     }
-                    OutlinedButton(onClick = onExportVaultJson, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = onExportVaultJson,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
                         Icon(Icons.Outlined.Archive, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Esporta Tutto", style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                FilledTonalButton(onClick = onImportJson, modifier = Modifier.fillMaxWidth()) {
+                FilledTonalButton(
+                    onClick = onImportJson,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
                     Icon(Icons.Outlined.Download, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Importa Scheda o Archivio (.json)")
+                    Text("Importa Scheda o Archivio (.json)", style = MaterialTheme.typography.labelMedium)
                 }
-
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                val appVersion = remember(ctx) {
-                    runCatching {
-                        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
-                    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "1.2.0"
-                }
-                Text(
-                    text = "Nat20 v$appVersion (Android) • 100% Locale & Offline",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp)
-                )
             }
         },
         confirmButton = {

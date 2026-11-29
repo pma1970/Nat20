@@ -180,7 +180,10 @@ fun BastionOfLawDialog(
         onDismissRequest = onDismiss,
         title = { Text("Bastion of Law (Scudo d8)") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(12.dp),
@@ -283,7 +286,10 @@ fun FiendishResilienceDialog(
         onDismissRequest = onDismiss,
         title = { Text("Fiendish Resilience") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     "Scegli un tipo di danno a cui ottenere resistenza fino al prossimo Riposo Breve o Lungo (ignorato da armi magiche o d'argento).",
                     style = MaterialTheme.typography.bodySmall,
