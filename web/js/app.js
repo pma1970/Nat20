@@ -1031,6 +1031,16 @@ function wireFileInputs() {
 
 window.addEventListener('resize', () => render());
 
+// Smooth mouse-wheel horizontal scrolling on chip bars (since horizontal scrollbars are hidden)
+document.addEventListener('wheel', (e) => {
+  const scroller = e.target.closest('.row-scroll');
+  if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+    scroller.scrollLeft += e.deltaY;
+    e.preventDefault();
+  }
+}, { passive: false });
+
 // Bootstrap App
 async function init() {
   wireFileInputs();

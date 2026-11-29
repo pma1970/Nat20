@@ -35,17 +35,50 @@ body.theme-light {
   --text-muted: #6A6154;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(154, 162, 182, 0.25) transparent;
+}
 html, body {
   margin: 0;
   padding: 0;
   height: 100%;
   background: var(--bg);
   color: var(--text);
+  color-scheme: dark;
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.4;
   -webkit-tap-highlight-color: transparent;
+}
+body.theme-light {
+  color-scheme: light;
+}
+
+/* Sleek modern scrollbars matching Obsidian Slate & Parchment themes */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(154, 162, 182, 0.22);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(154, 162, 182, 0.48);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+body.theme-light ::-webkit-scrollbar-thumb {
+  background: rgba(106, 97, 84, 0.25);
+}
+body.theme-light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(106, 97, 84, 0.48);
 }
 
 button, input, select, textarea {
@@ -338,7 +371,11 @@ button { cursor: pointer; }
   gap: 6px;
   overflow-x: auto;
   padding-bottom: 2px;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.row-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 /* Ability Grid */
