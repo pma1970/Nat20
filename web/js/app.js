@@ -43,9 +43,9 @@ const state = {
     compendiumTab: 'SPELLS',
     expandedCompIds: new Set(),
     creatureHp: new Map(),
-    compSpell: { query: '', cls: '', onlyPg: false, level: null, school: '', bonus: false, reaction: false, ritual: false, conc: false, limit: 80 },
-    compCreature: { query: '', mode: 'WILD_SHAPE', maxCr: null, noFly: false, noSwim: false, limit: 80 },
-    compItem: { query: '', kind: '', rarity: '', attune: false, limit: 80 },
+    compSpell: { query: '', cls: '', onlyPg: false, level: null, school: '', bonus: false, reaction: false, ritual: false, conc: false, limit: 80, showFilters: false },
+    compCreature: { query: '', mode: 'WILD_SHAPE', maxCr: null, noFly: false, noSwim: false, limit: 80, showFilters: false },
+    compItem: { query: '', kind: '', rarity: '', attune: false, limit: 80, showFilters: false },
     compRule: { query: '', cat: '' },
     compOption: { query: '', cat: '' }
   }
@@ -689,6 +689,14 @@ document.addEventListener('click', (e) => {
 
     // Compendium Actions
     case 'set-comp-tab': state.ui.compendiumTab = target.dataset.tab; render(); break;
+    case 'toggle-comp-filters': {
+      const t = target.dataset.target;
+      if (t === 'spell') state.ui.compSpell.showFilters = !state.ui.compSpell.showFilters;
+      else if (t === 'creature') state.ui.compCreature.showFilters = !state.ui.compCreature.showFilters;
+      else if (t === 'item') state.ui.compItem.showFilters = !state.ui.compItem.showFilters;
+      render();
+      break;
+    }
     case 'toggle-comp-expand': {
       const id = target.dataset.id;
       state.ui.expandedCompIds.has(id) ? state.ui.expandedCompIds.delete(id) : state.ui.expandedCompIds.add(id);
@@ -701,7 +709,7 @@ document.addEventListener('click', (e) => {
     case 'comp-spell-lvl': state.ui.compSpell.level = target.dataset.val === '' ? null : parseInt(target.dataset.val, 10); render(); break;
     case 'comp-spell-flag': state.ui.compSpell[target.dataset.key] = !state.ui.compSpell[target.dataset.key]; render(); break;
     case 'comp-spell-reset':
-      state.ui.compSpell = { query: '', cls: '', onlyPg: false, level: null, school: '', bonus: false, reaction: false, ritual: false, conc: false, limit: 80 };
+      state.ui.compSpell = { query: '', cls: '', onlyPg: false, level: null, school: '', bonus: false, reaction: false, ritual: false, conc: false, limit: 80, showFilters: state.ui.compSpell.showFilters };
       render();
       break;
     case 'clear-comp-creature-query': state.ui.compCreature.query = ''; render(); break;

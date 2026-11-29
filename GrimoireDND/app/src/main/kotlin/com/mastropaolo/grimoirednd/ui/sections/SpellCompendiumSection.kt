@@ -51,6 +51,17 @@ fun SpellCompendiumSectionContent(
     var onlyRituals by remember { mutableStateOf(false) }
     var onlyConcentration by remember { mutableStateOf(false) }
     var schoolMenuExpanded by remember { mutableStateOf(false) }
+    var showFilters by remember { mutableStateOf(false) }
+
+    val activeFilterCount = listOf(
+        selectedClass != null || onlyCharacterClasses,
+        selectedLevel != null,
+        selectedSchool != null,
+        onlyBonusActions,
+        onlyReactions,
+        onlyRituals,
+        onlyConcentration
+    ).count { it }
 
     val characterClasses = remember(activeCharacter.id, activeCharacter.classes, activeCharacter.spellcasting?.classLabel) {
         SpellCompendiumRepository.matchingCompendiumClasses(activeCharacter)
@@ -120,195 +131,53 @@ fun SpellCompendiumSectionContent(
 
     Column(
         modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        SectionHeader(
-            title = "Compendio Incantesimi",
-            subtitle = if (isLoading) {
-                "Caricamento archivio offline..."
-            } else {
-                "${filteredSpells.size} di ${spells.size} incantesimi D&D 5e • 100% Offline"
-            },
-            trailing = {
-                FilledTonalButton(
-                    onClick = onTriggerImportCompendiumJson,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Outlined.UploadFile, null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Importa JSON", style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        )
-
-        // Live Search Input
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            placeholder = { Text("Cerca per nome, effetto, scuola o danno (es. Fireball, invisibility, fuoco)...") },
-            leadingIcon = { Icon(Icons.Outlined.Search, null) },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { searchQuery = "" }) {
-                        Icon(Icons.Outlined.Close, "Pulisci ricerca")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // Row 1: Class Filter Chips
+        // Compact Single-Row Search + Collapsible Filters Toggle + Import JSON
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(
-                selected = selectedClass == null && !onlyCharacterClasses,
-                onClick = {
-                    selectedClass = null
-                    onlyCharacterClasses = false
-                },
-                label = { Text("Tutte le classi") }
-            )
-            if (characterClasses.isNotEmpty()) {
-                val pgLabel = characterClasses.sorted().joinToString("/")
-                FilterChip(
-                    selected = onlyCharacterClasses,
-                    onClick = {
-                        onlyCharacterClasses = !onlyCharacterClasses
-                        if (onlyCharacterClasses) selectedClass = null
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Person, null, Modifier.size(16.dp))
-                    },
-                    label = { Text("Solo ${activeCharacter.name} ($pgLabel)") }
-                )
-            }
-            SpellCompendiumRepository.ALL_CLASSES_IT.forEach { cls ->
-                FilterChip(
-                    selected = !onlyCharacterClasses && selectedClass == cls,
-                    onClick = {
-                        onlyCharacterClasses = false
-                        selectedClass = if (selectedClass == cls) null else cls
-                    },
-                    label = { Text(cls) }
-                )
-            }
-        }
-
-        // Row 2: Level + Action + School Filters
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FilterChip(
-                selected = selectedLevel == null,
-                onClick = { selectedLevel = null },
-                label = { Text("Tutti i liv.") }
-            )
-            for (lvl in 0..9) {
-                FilterChip(
-                    selected = selectedLevel == lvl,
-                    onClick = { selectedLevel = if (selectedLevel == lvl) null else lvl },
-                    label = { Text(if (lvl == 0) "Trucchetti" else "${lvl}°") }
-                )
-            }
-        }
-
-        // Row 3: Quick Tags, School Picker & Reset
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box {
-                FilterChip(
-                    selected = selectedSchool != null,
-                    onClick = { schoolMenuExpanded = true },
-                    leadingIcon = { Icon(Icons.Outlined.AutoFixHigh, null, Modifier.size(16.dp)) },
-                    trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(16.dp)) },
-                    label = { Text(selectedSchool ?: "Scuola") }
-                )
-                DropdownMenu(
-                    expanded = schoolMenuExpanded,
-                    onDismissRequest = { schoolMenuExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Tutte le scuole") },
-                        onClick = {
-                            selectedSchool = null
-                            schoolMenuExpanded = false
-                        }
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text(
+                        if (isLoading) "Caricamento..." else "Cerca incantesimo (${filteredSpells.size}/${spells.size})...",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    SpellCompendiumRepository.ALL_SCHOOLS_IT.forEach { school ->
-                        DropdownMenuItem(
-                            text = { Text(school) },
-                            onClick = {
-                                selectedSchool = school
-                                schoolMenuExpanded = false
-                            }
-                        )
+                },
+                leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Outlined.Close, "Pulisci ricerca", Modifier.size(18.dp))
+                        }
                     }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f)
+            )
+            FilterChip(
+                selected = showFilters || activeFilterCount > 0,
+                onClick = { showFilters = !showFilters },
+                leadingIcon = { Icon(Icons.Outlined.Tune, null, Modifier.size(16.dp)) },
+                label = {
+                    Text(
+                        if (activeFilterCount > 0) "Filtri ($activeFilterCount)" else "Filtri",
+                        maxLines = 1
+                    )
                 }
-            }
-
-            FilterChip(
-                selected = onlyBonusActions,
-                onClick = {
-                    onlyBonusActions = !onlyBonusActions
-                    if (onlyBonusActions) onlyReactions = false
-                },
-                label = { Text("Azione Bonus") }
             )
-            FilterChip(
-                selected = onlyReactions,
-                onClick = {
-                    onlyReactions = !onlyReactions
-                    if (onlyReactions) onlyBonusActions = false
-                },
-                label = { Text("Reazione") }
-            )
-            FilterChip(
-                selected = onlyRituals,
-                onClick = { onlyRituals = !onlyRituals },
-                label = { Text("Rituale [R]") }
-            )
-            FilterChip(
-                selected = onlyConcentration,
-                onClick = { onlyConcentration = !onlyConcentration },
-                label = { Text("Concentrazione [C]") }
-            )
-
-            if (hasActiveFilters) {
-                AssistChip(
-                    onClick = {
-                        searchQuery = ""
-                        selectedClass = null
-                        onlyCharacterClasses = false
-                        selectedLevel = null
-                        selectedSchool = null
-                        onlyBonusActions = false
-                        onlyReactions = false
-                        onlyRituals = false
-                        onlyConcentration = false
-                    },
-                    leadingIcon = { Icon(Icons.Outlined.FilterAltOff, null, Modifier.size(16.dp)) },
-                    label = { Text("Reset") }
-                )
+            FilledTonalIconButton(onClick = onTriggerImportCompendiumJson) {
+                Icon(Icons.Outlined.UploadFile, contentDescription = "Importa incantesimi JSON", modifier = Modifier.size(18.dp))
             }
         }
 
-        // Spell List
+        // Spell List (with filters scrolling smoothly inside the LazyColumn when expanded!)
         if (isLoading) {
             Box(
                 modifier = Modifier
@@ -324,43 +193,206 @@ fun SpellCompendiumSectionContent(
                     Text("Caricamento Compendio...", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        } else if (filteredSpells.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                EmptySectionCard(
-                    "Nessun incantesimo corrisponde ai filtri selezionati. Prova a cambiare classe, livello o testo cercato."
-                )
-            }
         } else {
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(bottom = 20.dp)
             ) {
-                items(filteredSpells, key = { it.id.ifBlank { it.name } }) { spell ->
-                    val alreadyKnown = spell.name.trim().lowercase() in knownSpellNames
-                    CompendiumSpellCard(
-                        spell = spell,
-                        activeCharacter = activeCharacter,
-                        alreadyKnown = alreadyKnown,
-                        onAddToCharacter = { onAddSpellToCharacter(spell) },
-                        onRollFormula = onRollFormula,
-                        onRollSpellAttack = onRollSpellAttack
-                    )
+                if (showFilters) {
+                    item(key = "spell_filters_drawer") {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                // Row 1: Class Filter Chips
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    FilterChip(
+                                        selected = selectedClass == null && !onlyCharacterClasses,
+                                        onClick = {
+                                            selectedClass = null
+                                            onlyCharacterClasses = false
+                                        },
+                                        label = { Text("Tutte le classi") }
+                                    )
+                                    if (characterClasses.isNotEmpty()) {
+                                        val pgLabel = characterClasses.sorted().joinToString("/")
+                                        FilterChip(
+                                            selected = onlyCharacterClasses,
+                                            onClick = {
+                                                onlyCharacterClasses = !onlyCharacterClasses
+                                                if (onlyCharacterClasses) selectedClass = null
+                                            },
+                                            leadingIcon = {
+                                                Icon(Icons.Outlined.Person, null, Modifier.size(16.dp))
+                                            },
+                                            label = { Text("Solo ${activeCharacter.name} ($pgLabel)") }
+                                        )
+                                    }
+                                    SpellCompendiumRepository.ALL_CLASSES_IT.forEach { cls ->
+                                        FilterChip(
+                                            selected = !onlyCharacterClasses && selectedClass == cls,
+                                            onClick = {
+                                                onlyCharacterClasses = false
+                                                selectedClass = if (selectedClass == cls) null else cls
+                                            },
+                                            label = { Text(cls) }
+                                        )
+                                    }
+                                }
+
+                                // Row 2: Level Filters
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    FilterChip(
+                                        selected = selectedLevel == null,
+                                        onClick = { selectedLevel = null },
+                                        label = { Text("Tutti i liv.") }
+                                    )
+                                    for (lvl in 0..9) {
+                                        FilterChip(
+                                            selected = selectedLevel == lvl,
+                                            onClick = { selectedLevel = if (selectedLevel == lvl) null else lvl },
+                                            label = { Text(if (lvl == 0) "Trucchetti" else "${lvl}°") }
+                                        )
+                                    }
+                                }
+
+                                // Row 3: School, Action Tags & Reset
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box {
+                                        FilterChip(
+                                            selected = selectedSchool != null,
+                                            onClick = { schoolMenuExpanded = true },
+                                            leadingIcon = { Icon(Icons.Outlined.AutoFixHigh, null, Modifier.size(16.dp)) },
+                                            trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(16.dp)) },
+                                            label = { Text(selectedSchool ?: "Scuola") }
+                                        )
+                                        DropdownMenu(
+                                            expanded = schoolMenuExpanded,
+                                            onDismissRequest = { schoolMenuExpanded = false }
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Tutte le scuole") },
+                                                onClick = {
+                                                    selectedSchool = null
+                                                    schoolMenuExpanded = false
+                                                }
+                                            )
+                                            SpellCompendiumRepository.ALL_SCHOOLS_IT.forEach { school ->
+                                                DropdownMenuItem(
+                                                    text = { Text(school) },
+                                                    onClick = {
+                                                        selectedSchool = school
+                                                        schoolMenuExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    FilterChip(
+                                        selected = onlyBonusActions,
+                                        onClick = {
+                                            onlyBonusActions = !onlyBonusActions
+                                            if (onlyBonusActions) onlyReactions = false
+                                        },
+                                        label = { Text("Azione Bonus") }
+                                    )
+                                    FilterChip(
+                                        selected = onlyReactions,
+                                        onClick = {
+                                            onlyReactions = !onlyReactions
+                                            if (onlyReactions) onlyBonusActions = false
+                                        },
+                                        label = { Text("Reazione") }
+                                    )
+                                    FilterChip(
+                                        selected = onlyRituals,
+                                        onClick = { onlyRituals = !onlyRituals },
+                                        label = { Text("Rituale [R]") }
+                                    )
+                                    FilterChip(
+                                        selected = onlyConcentration,
+                                        onClick = { onlyConcentration = !onlyConcentration },
+                                        label = { Text("Concentrazione [C]") }
+                                    )
+
+                                    if (hasActiveFilters) {
+                                        AssistChip(
+                                            onClick = {
+                                                searchQuery = ""
+                                                selectedClass = null
+                                                onlyCharacterClasses = false
+                                                selectedLevel = null
+                                                selectedSchool = null
+                                                onlyBonusActions = false
+                                                onlyReactions = false
+                                                onlyRituals = false
+                                                onlyConcentration = false
+                                            },
+                                            leadingIcon = { Icon(Icons.Outlined.FilterAltOff, null, Modifier.size(16.dp)) },
+                                            label = { Text("Reset") }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
-                item(key = "srd_attribution_footer") {
-                    Text(
-                        text = "Compendio offline: include i 319 incantesimi ufficiali del System Reference Document 5.1 (Wizards of the Coast, licenza CC-BY-4.0) e gli incantesimi delle schede precaricate.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 12.dp, start = 4.dp, end = 4.dp)
-                    )
+                if (filteredSpells.isEmpty()) {
+                    item(key = "spells_empty") {
+                        EmptySectionCard(
+                            "Nessun incantesimo corrisponde ai filtri selezionati. Tocca \"Filtri\" per modificare o azzerare la ricerca."
+                        )
+                    }
+                } else {
+                    items(filteredSpells, key = { it.id.ifBlank { it.name } }) { spell ->
+                        val alreadyKnown = spell.name.trim().lowercase() in knownSpellNames
+                        CompendiumSpellCard(
+                            spell = spell,
+                            activeCharacter = activeCharacter,
+                            alreadyKnown = alreadyKnown,
+                            onAddToCharacter = { onAddSpellToCharacter(spell) },
+                            onRollFormula = onRollFormula,
+                            onRollSpellAttack = onRollSpellAttack
+                        )
+                    }
+
+                    item(key = "srd_attribution_footer") {
+                        Text(
+                            text = "Compendio offline: include i 319 incantesimi ufficiali del System Reference Document 5.1 (Wizards of the Coast, licenza CC-BY-4.0) e gli incantesimi delle schede precaricate.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 12.dp, start = 4.dp, end = 4.dp)
+                        )
+                    }
                 }
             }
         }

@@ -55,7 +55,7 @@ fun CompendiumHubSectionContent(
 
     Column(
         modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         // Unified Sub-Tab Strip
         Row(
@@ -152,6 +152,8 @@ private fun CreaturesCompendiumTab(
     var excludeSwim by remember { mutableStateOf(false) }
     var selectedType by remember { mutableStateOf<String?>(null) }
     var typeMenuExpanded by remember { mutableStateOf(false) }
+    var showFilters by remember { mutableStateOf(false) }
+    val activeFilterCount = listOf(mode != CreatureMode.ALL, maxCr != null, excludeFly, excludeSwim, selectedType != null).count { it }
 
     val availableTypes = remember(creatures) {
         creatures.map { it.typeIt }.distinct().sorted()
@@ -186,138 +188,165 @@ private fun CreaturesCompendiumTab(
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        SectionHeader(
-            title = "Creature, Forma Selvatica & Evocazioni",
-            subtitle = if (isLoading) "Caricamento bestiario..." else "${filtered.size} di ${creatures.size} creature • Tocca un attacco per tirare i dadi"
-        )
-
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            placeholder = { Text("Cerca Bestia, Bear, Wolf, Owl, Skeleton, Construct, Elemental...") },
-            leadingIcon = { Icon(Icons.Outlined.Search, null) },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { searchQuery = "" }) {
-                        Icon(Icons.Outlined.Close, "Pulisci")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // Preset Mode Row (Wild Shape, Familiars, Summons, Steeds, Polymorph, All)
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            CreatureMode.entries.forEach { m ->
-                FilterChip(
-                    selected = mode == m,
-                    onClick = {
-                        mode = m
-                        if (m != CreatureMode.ALL) selectedType = null
-                    },
-                    label = { Text(m.label) }
-                )
-            }
-        }
-
-        // Druid CR + Speed restrictions + Type filter row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val crOptions = listOf(
-                null to "Ogni GS",
-                0.25 to "GS ≤ 1/4",
-                0.5 to "GS ≤ 1/2",
-                1.0 to "GS ≤ 1",
-                2.0 to "GS ≤ 2",
-                4.0 to "GS ≤ 4",
-                8.0 to "GS ≤ 8"
-            )
-            crOptions.forEach { (crVal, label) ->
-                FilterChip(
-                    selected = maxCr == crVal,
-                    onClick = { maxCr = crVal },
-                    label = { Text(label) }
-                )
-            }
-            FilterChip(
-                selected = excludeFly,
-                onClick = { excludeFly = !excludeFly },
-                label = { Text("No Volo") }
-            )
-            FilterChip(
-                selected = excludeSwim,
-                onClick = { excludeSwim = !excludeSwim },
-                label = { Text("No Nuoto") }
-            )
-            if (mode == CreatureMode.ALL && availableTypes.isNotEmpty()) {
-                Box {
-                    FilterChip(
-                        selected = selectedType != null,
-                        onClick = { typeMenuExpanded = true },
-                        trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(16.dp)) },
-                        label = { Text(selectedType ?: "Tipo") }
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text(
+                        if (isLoading) "Caricamento..." else "Cerca creatura (${filtered.size}/${creatures.size} • ${mode.label})...",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    DropdownMenu(
-                        expanded = typeMenuExpanded,
-                        onDismissRequest = { typeMenuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Tutti i tipi") },
-                            onClick = { selectedType = null; typeMenuExpanded = false }
-                        )
-                        availableTypes.forEach { t ->
-                            DropdownMenuItem(
-                                text = { Text(t) },
-                                onClick = { selectedType = t; typeMenuExpanded = false }
-                            )
+                },
+                leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Outlined.Close, "Pulisci", Modifier.size(18.dp))
                         }
                     }
-                }
-            }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f)
+            )
+            FilterChip(
+                selected = showFilters || activeFilterCount > 0,
+                onClick = { showFilters = !showFilters },
+                leadingIcon = { Icon(Icons.Outlined.Tune, null, Modifier.size(16.dp)) },
+                label = { Text(if (activeFilterCount > 0) "Filtri ($activeFilterCount)" else "Filtri") }
+            )
         }
 
         if (isLoading) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-        } else if (filtered.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                EmptySectionCard("Nessuna creatura corrisponde ai filtri attuali.")
-            }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(bottom = 20.dp)
             ) {
-                items(filtered, key = { it.id }) { creature ->
-                    CreatureStatCard(
-                        creature = creature,
-                        onRollD20 = onRollD20,
-                        onRollFormula = onRollFormula
-                    )
+                if (showFilters) {
+                    item(key = "creature_filters_drawer") {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    CreatureMode.entries.forEach { m ->
+                                        FilterChip(
+                                            selected = mode == m,
+                                            onClick = {
+                                                mode = m
+                                                if (m != CreatureMode.ALL) selectedType = null
+                                            },
+                                            label = { Text(m.label) }
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    val crOptions = listOf(
+                                        null to "Ogni GS",
+                                        0.25 to "GS ≤ 1/4",
+                                        0.5 to "GS ≤ 1/2",
+                                        1.0 to "GS ≤ 1",
+                                        2.0 to "GS ≤ 2",
+                                        4.0 to "GS ≤ 4",
+                                        8.0 to "GS ≤ 8"
+                                    )
+                                    crOptions.forEach { (crVal, label) ->
+                                        FilterChip(
+                                            selected = maxCr == crVal,
+                                            onClick = { maxCr = crVal },
+                                            label = { Text(label) }
+                                        )
+                                    }
+                                    FilterChip(
+                                        selected = excludeFly,
+                                        onClick = { excludeFly = !excludeFly },
+                                        label = { Text("No Volo") }
+                                    )
+                                    FilterChip(
+                                        selected = excludeSwim,
+                                        onClick = { excludeSwim = !excludeSwim },
+                                        label = { Text("No Nuoto") }
+                                    )
+                                    if (mode == CreatureMode.ALL && availableTypes.isNotEmpty()) {
+                                        Box {
+                                            FilterChip(
+                                                selected = selectedType != null,
+                                                onClick = { typeMenuExpanded = true },
+                                                trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(16.dp)) },
+                                                label = { Text(selectedType ?: "Tipo") }
+                                            )
+                                            DropdownMenu(
+                                                expanded = typeMenuExpanded,
+                                                onDismissRequest = { typeMenuExpanded = false }
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Tutti i tipi") },
+                                                    onClick = { selectedType = null; typeMenuExpanded = false }
+                                                )
+                                                availableTypes.forEach { t ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(t) },
+                                                        onClick = { selectedType = t; typeMenuExpanded = false }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-                item(key = "creatures_srd_footer") {
-                    Text(
-                        text = "Bestiario offline basato su D&D 5e SRD 5.1 (CC-BY-4.0) + Construct Spirit (Summon Construct).",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(4.dp)
-                    )
+                if (filtered.isEmpty()) {
+                    item(key = "creatures_empty") {
+                        EmptySectionCard("Nessuna creatura corrisponde ai filtri attuali.")
+                    }
+                } else {
+                    items(filtered, key = { it.id }) { creature ->
+                        CreatureStatCard(
+                            creature = creature,
+                            onRollD20 = onRollD20,
+                            onRollFormula = onRollFormula
+                        )
+                    }
+                    item(key = "creatures_srd_footer") {
+                        Text(
+                            text = "Bestiario offline basato su D&D 5e SRD 5.1 (CC-BY-4.0) + Construct Spirit (Summon Construct).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(4.dp)
+                        )
+                    }
                 }
             }
         }
@@ -617,6 +646,8 @@ private fun ItemsCompendiumTab(
     var selectedKind by remember { mutableStateOf<String?>(null) } // null, MAGIC, WEAPON, ARMOR, GEAR
     var selectedRarity by remember { mutableStateOf<String?>(null) }
     var onlyAttunement by remember { mutableStateOf(false) }
+    var showFilters by remember { mutableStateOf(false) }
+    val activeFilterCount = listOf(selectedKind != null, selectedRarity != null, onlyAttunement).count { it }
 
     val rarities = listOf("Comune", "Non Comune", "Raro", "Molto Raro", "Leggendario")
 
@@ -639,106 +670,135 @@ private fun ItemsCompendiumTab(
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        SectionHeader(
-            title = "Oggetti Magici & Equipaggiamento",
-            subtitle = if (isLoading) "Caricamento catalogo..." else "${filtered.size} di ${items.size} oggetti SRD 5.1 • Aggiungi allo Zaino con 1 tocco"
-        )
-
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            placeholder = { Text("Cerca Potion of Healing, Bag of Holding, Longsword, Cloak...") },
-            leadingIcon = { Icon(Icons.Outlined.Search, null) },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { searchQuery = "" }) {
-                        Icon(Icons.Outlined.Close, "Pulisci")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
-
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            listOf(
-                null to "Tutti",
-                "MAGIC" to "Oggetti Magici",
-                "WEAPON" to "Armi",
-                "ARMOR" to "Armature",
-                "GEAR" to "Attrezzatura"
-            ).forEach { (k, label) ->
-                FilterChip(
-                    selected = selectedKind == k,
-                    onClick = {
-                        selectedKind = k
-                        if (k != null && k != "MAGIC") {
-                            selectedRarity = null
-                            onlyAttunement = false
-                        }
-                    },
-                    label = { Text(label) }
-                )
-            }
-        }
-
-        if (selectedKind == null || selectedKind == "MAGIC") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                FilterChip(
-                    selected = selectedRarity == null && !onlyAttunement,
-                    onClick = { selectedRarity = null; onlyAttunement = false },
-                    label = { Text("Ogni rarità") }
-                )
-                rarities.forEach { r ->
-                    FilterChip(
-                        selected = selectedRarity == r,
-                        onClick = { selectedRarity = if (selectedRarity == r) null else r },
-                        label = { Text(r) }
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text(
+                        if (isLoading) "Caricamento..." else "Cerca oggetto o arma (${filtered.size}/${items.size})...",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                }
-                FilterChip(
-                    selected = onlyAttunement,
-                    onClick = { onlyAttunement = !onlyAttunement },
-                    label = { Text("Richiede Sintonizzazione") }
-                )
-            }
+                },
+                leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Outlined.Close, "Pulisci", Modifier.size(18.dp))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f)
+            )
+            FilterChip(
+                selected = showFilters || activeFilterCount > 0,
+                onClick = { showFilters = !showFilters },
+                leadingIcon = { Icon(Icons.Outlined.Tune, null, Modifier.size(16.dp)) },
+                label = { Text(if (activeFilterCount > 0) "Filtri ($activeFilterCount)" else "Filtri") }
+            )
         }
 
         if (isLoading) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-        } else if (filtered.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                EmptySectionCard("Nessun oggetto corrisponde ai filtri.")
-            }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(bottom = 20.dp)
             ) {
-                items(filtered, key = { it.id }) { item ->
-                    ItemCompendiumCard(
-                        item = item,
-                        characterName = activeCharacter.name,
-                        onAddToInventory = { onAddToInventory(item) },
-                        onAddWeaponToAttacks = { onAddWeaponToAttacks(item) },
-                        onRollFormula = onRollFormula
-                    )
+                if (showFilters) {
+                    item(key = "items_filters_drawer") {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf(
+                                        null to "Tutti",
+                                        "MAGIC" to "Oggetti Magici",
+                                        "WEAPON" to "Armi",
+                                        "ARMOR" to "Armature",
+                                        "GEAR" to "Attrezzatura"
+                                    ).forEach { (k, label) ->
+                                        FilterChip(
+                                            selected = selectedKind == k,
+                                            onClick = {
+                                                selectedKind = k
+                                                if (k != null && k != "MAGIC") {
+                                                    selectedRarity = null
+                                                    onlyAttunement = false
+                                                }
+                                            },
+                                            label = { Text(label) }
+                                        )
+                                    }
+                                }
+                                if (selectedKind == null || selectedKind == "MAGIC") {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        FilterChip(
+                                            selected = selectedRarity == null && !onlyAttunement,
+                                            onClick = { selectedRarity = null; onlyAttunement = false },
+                                            label = { Text("Ogni rarità") }
+                                        )
+                                        rarities.forEach { r ->
+                                            FilterChip(
+                                                selected = selectedRarity == r,
+                                                onClick = { selectedRarity = if (selectedRarity == r) null else r },
+                                                label = { Text(r) }
+                                            )
+                                        }
+                                        FilterChip(
+                                            selected = onlyAttunement,
+                                            onClick = { onlyAttunement = !onlyAttunement },
+                                            label = { Text("Richiede Sintonizzazione") }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (filtered.isEmpty()) {
+                    item(key = "items_empty") {
+                        EmptySectionCard("Nessun oggetto corrisponde ai filtri.")
+                    }
+                } else {
+                    items(filtered, key = { it.id }) { item ->
+                        ItemCompendiumCard(
+                            item = item,
+                            characterName = activeCharacter.name,
+                            onAddToInventory = { onAddToInventory(item) },
+                            onAddWeaponToAttacks = { onAddWeaponToAttacks(item) },
+                            onRollFormula = onRollFormula
+                        )
+                    }
                 }
             }
         }
@@ -916,55 +976,51 @@ private fun RulesCompendiumTab(
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        SectionHeader(
-            title = "Regole Rapide & Condizioni",
-            subtitle = "Schermo del Giocatore 5e in Italiano • Attiva/disattiva condizioni su ${activeCharacter.name}"
-        )
-
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Cerca Paralizzato, Copertura, Concentrazione, Caduta, Schivata...") },
-            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+            placeholder = { Text("Cerca regola o condizione (${filtered.size}/${rules.size})...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     IconButton(onClick = { searchQuery = "" }) {
-                        Icon(Icons.Outlined.Close, "Pulisci")
+                        Icon(Icons.Outlined.Close, "Pulisci", Modifier.size(18.dp))
                     }
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            FilterChip(
-                selected = selectedCategory == null,
-                onClick = { selectedCategory = null },
-                label = { Text("Tutte (${rules.size})") }
-            )
-            CompendiumExtrasRepository.RULE_CATEGORIES.forEach { cat ->
-                FilterChip(
-                    selected = selectedCategory == cat,
-                    onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
-                    label = { Text(cat) }
-                )
-            }
-        }
-
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(bottom = 20.dp)
         ) {
+            item(key = "rules_cats") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedCategory == null,
+                        onClick = { selectedCategory = null },
+                        label = { Text("Tutte (${rules.size})") }
+                    )
+                    CompendiumExtrasRepository.RULE_CATEGORIES.forEach { cat ->
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
+                            label = { Text(cat) }
+                        )
+                    }
+                }
+            }
             items(filtered, key = { it.id }) { rule ->
                 val isConditionActive = rule.conditionKey != null && rule.conditionKey in activeCharacter.combat.conditions
                 var expanded by remember(rule.id) { mutableStateOf(false) }
@@ -1089,55 +1145,51 @@ private fun ClassOptionsCompendiumTab(
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        SectionHeader(
-            title = "Opzioni di Classe & Talenti",
-            subtitle = "Invocazioni, Metamagia, Talenti, Stili e Manovre • Aggiungi ai Tratti di ${activeCharacter.name}"
-        )
-
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Cerca Agonizing Blast, Quickened, War Caster, Lucky, Riposte...") },
-            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+            placeholder = { Text("Cerca invocazione, metamagia, talento (${filtered.size}/${options.size})...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     IconButton(onClick = { searchQuery = "" }) {
-                        Icon(Icons.Outlined.Close, "Pulisci")
+                        Icon(Icons.Outlined.Close, "Pulisci", Modifier.size(18.dp))
                     }
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            FilterChip(
-                selected = selectedCategory == null,
-                onClick = { selectedCategory = null },
-                label = { Text("Tutte (${options.size})") }
-            )
-            CompendiumExtrasRepository.CLASS_OPTION_CATEGORIES.forEach { cat ->
-                FilterChip(
-                    selected = selectedCategory == cat,
-                    onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
-                    label = { Text(cat) }
-                )
-            }
-        }
-
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(bottom = 20.dp)
         ) {
+            item(key = "options_cats") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedCategory == null,
+                        onClick = { selectedCategory = null },
+                        label = { Text("Tutte (${options.size})") }
+                    )
+                    CompendiumExtrasRepository.CLASS_OPTION_CATEGORIES.forEach { cat ->
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
+                            label = { Text(cat) }
+                        )
+                    }
+                }
+            }
             items(filtered, key = { it.id }) { opt ->
                 val alreadyHas = opt.name.trim().lowercase() in knownFeatureNames ||
                     knownFeatureNames.any { it.contains(opt.name.substringBefore(" (").trim().lowercase()) }

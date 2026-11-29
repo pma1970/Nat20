@@ -69,46 +69,45 @@ function renderCompendiumSpells(ch, spells, ui) {
 
   const shown = filtered.slice(0, f.limit || 80);
   const pgClsLabel = [...charClasses].sort().join('/');
+  const activeCount = [!!(f.cls || f.onlyPg), f.level !== null, !!f.school, f.bonus, f.reaction, f.ritual, f.conc].filter(Boolean).length;
 
   return `
-    <div class="stack">
-      <div class="section-header">
-        <div>
-          <h2 class="section-title">Compendio Incantesimi</h2>
-          <div class="section-sub">${filtered.length} di ${spells.length} incantesimi D&D 5e • 100% Offline</div>
+    <div class="stack-sm">
+      <div class="row" style="gap:6px">
+        <div class="search-wrap" style="flex:1">
+          <span class="search-ico">${icon('search', 16)}</span>
+          <input class="input" id="comp-spell-search" value="${esc(f.query)}" placeholder="Cerca incantesimo (${filtered.length}/${spells.length}) — es. Fireball, Palla di Fuoco..." data-input="comp-spell-query" />
+          ${f.query ? `<button class="icon-btn sm clear-btn" data-action="clear-comp-spell-query">${icon('close', 14)}</button>` : ''}
         </div>
-        <button class="btn tonal sm" data-action="trigger-import-compendium">${icon('upload', 14)} Importa JSON</button>
+        <button class="chip ${f.showFilters || activeCount > 0 ? 'active' : ''}" data-action="toggle-comp-filters" data-target="spell">
+          ${icon('tune', 14)} Filtri${activeCount > 0 ? ` (${activeCount})` : ''}
+        </button>
+        <button class="icon-btn" style="background:var(--surface-2);border-color:var(--border)" data-action="trigger-import-compendium" title="Importa incantesimi JSON">${icon('upload', 16)}</button>
       </div>
 
-      <div class="search-wrap">
-        <span class="search-ico">${icon('search', 16)}</span>
-        <input class="input" id="comp-spell-search" value="${esc(f.query)}" placeholder="Cerca per nome, effetto, scuola o danno (es. Fireball, invisibility, fuoco)..." data-input="comp-spell-query" />
-        ${f.query ? `<button class="icon-btn sm clear-btn" data-action="clear-comp-spell-query">${icon('close', 14)}</button>` : ''}
-      </div>
-
-      <div class="row-scroll">
-        <button class="chip ${!f.cls && !f.onlyPg ? 'active' : ''}" data-action="comp-spell-cls" data-val="">Tutte le classi</button>
-        ${charClasses.size > 0 ? `<button class="chip ${f.onlyPg ? 'active' : ''}" data-action="comp-spell-only-pg">Solo ${esc(ch.name)} (${esc(pgClsLabel)})</button>` : ''}
-        ${ALL_CLASSES_IT.map(c => `<button class="chip ${!f.onlyPg && f.cls === c ? 'active' : ''}" data-action="comp-spell-cls" data-val="${c}">${c}</button>`).join('')}
-      </div>
-
-      <div class="row-scroll">
-        <button class="chip ${f.level === null ? 'active' : ''}" data-action="comp-spell-lvl" data-val="">Tutti i liv.</button>
-        ${Array.from({ length: 10 }, (_, l) => `<button class="chip ${f.level === l ? 'active' : ''}" data-action="comp-spell-lvl" data-val="${l}">${l === 0 ? 'Trucchetti' : `${l}°`}</button>`).join('')}
-      </div>
-
-      <div class="row-scroll">
-        <select class="select" style="width:auto;padding:5px 10px;font-size:12.5px" data-change="comp-spell-school">
-          <option value="">Tutte le scuole</option>
-          ${ALL_SCHOOLS_IT.map(s => `<option value="${s}" ${f.school === s ? 'selected' : ''}>${s}</option>`).join('')}
-        </select>
-        <button class="chip ${f.bonus ? 'active' : ''}" data-action="comp-spell-flag" data-key="bonus">Azione Bonus</button>
-        <button class="chip ${f.reaction ? 'active' : ''}" data-action="comp-spell-flag" data-key="reaction">Reazione</button>
-        <button class="chip ${f.ritual ? 'active' : ''}" data-action="comp-spell-flag" data-key="ritual">Rituale [R]</button>
-        <button class="chip ${f.conc ? 'active' : ''}" data-action="comp-spell-flag" data-key="conc">Conc. [C]</button>
-        ${(f.query || f.cls || f.onlyPg || f.level !== null || f.school || f.bonus || f.reaction || f.ritual || f.conc)
-          ? `<button class="chip" style="border-color:var(--red);color:var(--red)" data-action="comp-spell-reset">Reset</button>` : ''}
-      </div>
+      ${f.showFilters ? `
+        <div class="subcard stack-sm" style="padding:8px 10px">
+          <div class="row-scroll">
+            <button class="chip ${!f.cls && !f.onlyPg ? 'active' : ''}" data-action="comp-spell-cls" data-val="">Tutte le classi</button>
+            ${charClasses.size > 0 ? `<button class="chip ${f.onlyPg ? 'active' : ''}" data-action="comp-spell-only-pg">Solo ${esc(ch.name)} (${esc(pgClsLabel)})</button>` : ''}
+            ${ALL_CLASSES_IT.map(c => `<button class="chip ${!f.onlyPg && f.cls === c ? 'active' : ''}" data-action="comp-spell-cls" data-val="${c}">${c}</button>`).join('')}
+          </div>
+          <div class="row-scroll">
+            <button class="chip ${f.level === null ? 'active' : ''}" data-action="comp-spell-lvl" data-val="">Tutti i liv.</button>
+            ${Array.from({ length: 10 }, (_, l) => `<button class="chip ${f.level === l ? 'active' : ''}" data-action="comp-spell-lvl" data-val="${l}">${l === 0 ? 'Trucchetti' : `${l}°`}</button>`).join('')}
+          </div>
+          <div class="row-scroll">
+            <select class="select" style="width:auto;padding:5px 10px;font-size:12.5px" data-change="comp-spell-school">
+              <option value="">Tutte le scuole</option>
+              ${ALL_SCHOOLS_IT.map(s => `<option value="${s}" ${f.school === s ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+            <button class="chip ${f.bonus ? 'active' : ''}" data-action="comp-spell-flag" data-key="bonus">Azione Bonus</button>
+            <button class="chip ${f.reaction ? 'active' : ''}" data-action="comp-spell-flag" data-key="reaction">Reazione</button>
+            <button class="chip ${f.ritual ? 'active' : ''}" data-action="comp-spell-flag" data-key="ritual">Rituale [R]</button>
+            <button class="chip ${f.conc ? 'active' : ''}" data-action="comp-spell-flag" data-key="conc">Conc. [C]</button>
+            ${(f.query || activeCount > 0) ? `<button class="chip" style="border-color:var(--red);color:var(--red)" data-action="comp-spell-reset">Reset</button>` : ''}
+          </div>
+        </div>` : ''}
 
       <div class="stack-sm">
         ${shown.length === 0 ? `<div class="card" style="color:var(--text-muted)">Nessun incantesimo corrisponde ai filtri.</div>` : shown.map(sp => {
@@ -195,31 +194,33 @@ function renderCompendiumCreatures(creatures, ui) {
   });
 
   const shown = filtered.slice(0, f.limit || 80);
+  const modeLabel = (modes.find(([id]) => id === f.mode) || ['', 'Tutte'])[1];
+  const activeCount = [f.mode !== 'ALL', f.maxCr !== null, f.noFly, f.noSwim].filter(Boolean).length;
 
   return `
-    <div class="stack">
-      <div class="section-header">
-        <div>
-          <h2 class="section-title">Creature, Forma Selvatica & Evocazioni</h2>
-          <div class="section-sub">${filtered.length} di ${creatures.length} creature • Tracker PF live e attacchi cliccabili</div>
+    <div class="stack-sm">
+      <div class="row" style="gap:6px">
+        <div class="search-wrap" style="flex:1">
+          <span class="search-ico">${icon('search', 16)}</span>
+          <input class="input" id="comp-creature-search" value="${esc(f.query)}" placeholder="Cerca creatura (${filtered.length}/${creatures.length} • ${modeLabel})..." data-input="comp-creature-query" />
+          ${f.query ? `<button class="icon-btn sm clear-btn" data-action="clear-comp-creature-query">${icon('close', 14)}</button>` : ''}
         </div>
+        <button class="chip ${f.showFilters || activeCount > 0 ? 'active' : ''}" data-action="toggle-comp-filters" data-target="creature">
+          ${icon('tune', 14)} Filtri${activeCount > 0 ? ` (${activeCount})` : ''}
+        </button>
       </div>
 
-      <div class="search-wrap">
-        <span class="search-ico">${icon('search', 16)}</span>
-        <input class="input" id="comp-creature-search" value="${esc(f.query)}" placeholder="Cerca Bestia, Bear, Wolf, Owl, Skeleton, Construct, Elemental..." data-input="comp-creature-query" />
-        ${f.query ? `<button class="icon-btn sm clear-btn" data-action="clear-comp-creature-query">${icon('close', 14)}</button>` : ''}
-      </div>
-
-      <div class="row-scroll">
-        ${modes.map(([id, lbl]) => `<button class="chip ${f.mode === id ? 'active' : ''}" data-action="comp-creature-mode" data-val="${id}">${lbl}</button>`).join('')}
-      </div>
-
-      <div class="row-scroll">
-        ${crOpts.map(([v, lbl]) => `<button class="chip ${f.maxCr === v ? 'active' : ''}" data-action="comp-creature-cr" data-val="${v === null ? '' : v}">${lbl}</button>`).join('')}
-        <button class="chip ${f.noFly ? 'active' : ''}" data-action="comp-creature-flag" data-key="noFly">No Volo</button>
-        <button class="chip ${f.noSwim ? 'active' : ''}" data-action="comp-creature-flag" data-key="noSwim">No Nuoto</button>
-      </div>
+      ${f.showFilters ? `
+        <div class="subcard stack-sm" style="padding:8px 10px">
+          <div class="row-scroll">
+            ${modes.map(([id, lbl]) => `<button class="chip ${f.mode === id ? 'active' : ''}" data-action="comp-creature-mode" data-val="${id}">${lbl}</button>`).join('')}
+          </div>
+          <div class="row-scroll">
+            ${crOpts.map(([v, lbl]) => `<button class="chip ${f.maxCr === v ? 'active' : ''}" data-action="comp-creature-cr" data-val="${v === null ? '' : v}">${lbl}</button>`).join('')}
+            <button class="chip ${f.noFly ? 'active' : ''}" data-action="comp-creature-flag" data-key="noFly">No Volo</button>
+            <button class="chip ${f.noSwim ? 'active' : ''}" data-action="comp-creature-flag" data-key="noSwim">No Nuoto</button>
+          </div>
+        </div>` : ''}
 
       <div class="stack-sm">
         ${shown.length === 0 ? `<div class="card" style="color:var(--text-muted)">Nessuna creatura trovata.</div>` : shown.map(c => {
@@ -302,32 +303,33 @@ function renderCompendiumItems(ch, items, ui) {
     return true;
   });
   const shown = filtered.slice(0, f.limit || 80);
+  const activeCount = [!!f.kind, !!f.rarity, f.attune].filter(Boolean).length;
 
   return `
-    <div class="stack">
-      <div class="section-header">
-        <div>
-          <h2 class="section-title">Oggetti Magici & Equipaggiamento</h2>
-          <div class="section-sub">${filtered.length} di ${items.length} oggetti SRD 5.1 • Aggiungi allo Zaino o agli Attacchi con 1 tocco</div>
+    <div class="stack-sm">
+      <div class="row" style="gap:6px">
+        <div class="search-wrap" style="flex:1">
+          <span class="search-ico">${icon('search', 16)}</span>
+          <input class="input" id="comp-item-search" value="${esc(f.query)}" placeholder="Cerca oggetto o arma (${filtered.length}/${items.length})..." data-input="comp-item-query" />
+          ${f.query ? `<button class="icon-btn sm clear-btn" data-action="clear-comp-item-query">${icon('close', 14)}</button>` : ''}
         </div>
+        <button class="chip ${f.showFilters || activeCount > 0 ? 'active' : ''}" data-action="toggle-comp-filters" data-target="item">
+          ${icon('tune', 14)} Filtri${activeCount > 0 ? ` (${activeCount})` : ''}
+        </button>
       </div>
 
-      <div class="search-wrap">
-        <span class="search-ico">${icon('search', 16)}</span>
-        <input class="input" id="comp-item-search" value="${esc(f.query)}" placeholder="Cerca Potion of Healing, Bag of Holding, Longsword, Cloak..." data-input="comp-item-query" />
-        ${f.query ? `<button class="icon-btn sm clear-btn" data-action="clear-comp-item-query">${icon('close', 14)}</button>` : ''}
-      </div>
-
-      <div class="row-scroll">
-        ${[['', 'Tutti'], ['MAGIC', 'Oggetti Magici'], ['WEAPON', 'Armi'], ['ARMOR', 'Armature'], ['GEAR', 'Attrezzatura']].map(([k, lbl]) =>
-          `<button class="chip ${f.kind === k ? 'active' : ''}" data-action="comp-item-kind" data-val="${k}">${lbl}</button>`).join('')}
-      </div>
-
-      ${(!f.kind || f.kind === 'MAGIC') ? `
-        <div class="row-scroll">
-          <button class="chip ${!f.rarity && !f.attune ? 'active' : ''}" data-action="comp-item-rarity" data-val="">Ogni rarità</button>
-          ${rarities.map(r => `<button class="chip ${f.rarity === r ? 'active' : ''}" data-action="comp-item-rarity" data-val="${r}">${r}</button>`).join('')}
-          <button class="chip ${f.attune ? 'active' : ''}" data-action="comp-item-attune">Richiede Sintonizzazione</button>
+      ${f.showFilters ? `
+        <div class="subcard stack-sm" style="padding:8px 10px">
+          <div class="row-scroll">
+            ${[['', 'Tutti'], ['MAGIC', 'Oggetti Magici'], ['WEAPON', 'Armi'], ['ARMOR', 'Armature'], ['GEAR', 'Attrezzatura']].map(([k, lbl]) =>
+              `<button class="chip ${f.kind === k ? 'active' : ''}" data-action="comp-item-kind" data-val="${k}">${lbl}</button>`).join('')}
+          </div>
+          ${(!f.kind || f.kind === 'MAGIC') ? `
+            <div class="row-scroll">
+              <button class="chip ${!f.rarity && !f.attune ? 'active' : ''}" data-action="comp-item-rarity" data-val="">Ogni rarità</button>
+              ${rarities.map(r => `<button class="chip ${f.rarity === r ? 'active' : ''}" data-action="comp-item-rarity" data-val="${r}">${r}</button>`).join('')}
+              <button class="chip ${f.attune ? 'active' : ''}" data-action="comp-item-attune">Richiede Sintonizzazione</button>
+            </div>` : ''}
         </div>` : ''}
 
       <div class="stack-sm">
@@ -375,17 +377,10 @@ function renderCompendiumRules(ch, ui) {
   });
 
   return `
-    <div class="stack">
-      <div class="section-header">
-        <div>
-          <h2 class="section-title">Regole Rapide & Condizioni</h2>
-          <div class="section-sub">Schermo del Giocatore 5e in Italiano • Applica/rimuovi condizioni su ${esc(ch.name)}</div>
-        </div>
-      </div>
-
+    <div class="stack-sm">
       <div class="search-wrap">
         <span class="search-ico">${icon('search', 16)}</span>
-        <input class="input" id="comp-rule-search" value="${esc(f.query)}" placeholder="Cerca Paralizzato, Copertura, Concentrazione, Caduta, Schivata..." data-input="comp-rule-query" />
+        <input class="input" id="comp-rule-search" value="${esc(f.query)}" placeholder="Cerca regola o condizione (${filtered.length}/${QUICK_RULES.length})..." data-input="comp-rule-query" />
       </div>
 
       <div class="row-scroll">
@@ -433,17 +428,10 @@ function renderCompendiumOptions(ch, ui) {
   });
 
   return `
-    <div class="stack">
-      <div class="section-header">
-        <div>
-          <h2 class="section-title">Opzioni di Classe & Talenti</h2>
-          <div class="section-sub">Invocazioni, Metamagia, Talenti, Stili e Manovre • Aggiungi ai Tratti di ${esc(ch.name)}</div>
-        </div>
-      </div>
-
+    <div class="stack-sm">
       <div class="search-wrap">
         <span class="search-ico">${icon('search', 16)}</span>
-        <input class="input" id="comp-opt-search" value="${esc(f.query)}" placeholder="Cerca Agonizing Blast, Quickened, War Caster, Lucky, Riposte..." data-input="comp-opt-query" />
+        <input class="input" id="comp-opt-search" value="${esc(f.query)}" placeholder="Cerca invocazione, metamagia, talento (${filtered.length}/${CLASS_OPTIONS.length})..." data-input="comp-opt-query" />
       </div>
 
       <div class="row-scroll">

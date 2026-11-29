@@ -758,7 +758,7 @@ fun GrimoireMainScreen(
                                         onRollFormula = onRollFormula,
                                         onRollD20 = onRollD20,
                                         onTriggerImportCompendiumJson = onTriggerImportCompendium,
-                                        modifier = Modifier.padding(16.dp)
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                     )
                                 }
                                 TabletTab.FEATURES -> {
