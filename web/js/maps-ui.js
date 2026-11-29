@@ -1,10 +1,22 @@
-// Interactive Canvas Offline Map Viewer (Zoom 1x..12x, Pan, Touch Pinch, Pins, Search, Rename, Local Image Import)
+// Interactive Canvas Offline Map Viewer (Zoom 1x..12x, Pan, Touch Pinch, Vector Atlases, Pins, Search, Rename, Local Image Import)
 import { icon } from './icons.js';
 import { esc } from './sections.js';
-import { FAERUN_HD_LANDMARKS } from './compendium-data.js';
+import {
+  KEY_FAERUN_ILLUSTRATED,
+  FAERUN_HD_LANDMARKS,
+  BUILT_IN_ATLAS_SPECS
+} from './compendium-data.js';
 import { loadMapImageDataUrl } from './storage.js';
 
 const imageCache = new Map();
+
+function isIllustratedFaerun(mapObj) {
+  return mapObj && (mapObj.builtInKey === 'FAERUN_HD' || mapObj.builtInKey === KEY_FAERUN_ILLUSTRATED);
+}
+
+function getAtlasSpec(mapObj) {
+  return mapObj && mapObj.builtInKey ? (BUILT_IN_ATLAS_SPECS[mapObj.builtInKey] || null) : null;
+}
 
 export function renderMapsSection(vault, activeMap) {
   const maps = vault.maps || [];
@@ -28,6 +40,7 @@ export function renderMapsSection(vault, activeMap) {
         <div class="map-stage-wrap" id="map-stage-wrap">
           <canvas class="map-canvas" id="nat20-map-canvas"></canvas>
           <div class="map-zoom-badge" id="map-zoom-badge">100%</div>
+          <div id="map-landmark-banner" style="display:none;position:absolute;left:12px;bottom:12px;max-width:min(360px,calc(100% - 70px));background:rgba(19,20,25,0.92);color:#F2F4F8;border:1px solid var(--accent-border);border-radius:12px;padding:9px 12px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,0.45);z-index:5"></div>
           <div class="map-zoom-controls">
             <button class="icon-btn active" id="map-reset-btn" title="Centra / Reset zoom">${icon('target', 18)}</button>
             <button class="icon-btn" style="background:var(--surface);border-color:var(--border)" id="map-zoom-in" title="Zoom +">${icon('plus', 18)}</button>
@@ -44,11 +57,14 @@ export class MapCanvasController {
     this.offsetX = 0;
     this.offsetY = 0;
     this.currentMap = null;
+    this.atlasSpec = null;
+    this.selectedLandmark = null;
     this.img = null;
     this.canvas = null;
     this.pointers = new Map();
     this.lastPinchDist = 0;
     this.dragging = false;
+    this.moved = false;
     this.lastPt = null;
     this.resizeObs = null;
   }
@@ -57,14 +73,21 @@ export class MapCanvasController {
     this.canvas = canvas;
     const mapChanged = !this.currentMap || this.currentMap.id !== mapObj.id;
     this.currentMap = mapObj;
+    this.atlasSpec = getAtlasSpec(mapObj);
     if (mapChanged) {
       this.scale = 1;
       this.offsetX = 0;
       this.offsetY = 0;
+      this.selectedLandmark = null;
+      this.updateLandmarkBanner();
     }
 
-    const srcKey = mapObj.builtInKey === 'FAERUN_HD' ? (mapObj.assetPath || 'assets/maps/faerun_5e.jpg') : `idb:${mapObj.id}`;
-    this.img = await this.loadImage(srcKey, mapObj);
+    if (this.atlasSpec) {
+      this.img = null;
+    } else {
+      const srcKey = isIllustratedFaerun(mapObj) ? (mapObj.assetPath || 'assets/maps/faerun_5e.jpg') : `idb:${mapObj.id}`;
+      this.img = await this.loadImage(srcKey, mapObj);
+    }
 
     this.bindEvents();
     this.resizeCanvas();
@@ -74,6 +97,18 @@ export class MapCanvasController {
     } else {
       this.draw();
     }
+  }
+
+  updateLandmarkBanner() {
+    const el = document.getElementById('map-landmark-banner');
+    if (!el) return;
+    const lm = this.selectedLandmark;
+    if (!lm) {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = 'block';
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong style="color:#FACC15">${esc(lm.name)}</strong><span style="font-size:11px;color:#9AA2B6">${esc(lm.subtitle || '')}</span></div>${lm.description ? `<div style="margin-top:4px;color:#E2E6F0">${esc(lm.description)}</div>` : ''}`;
   }
 
   async loadImage(key, mapObj) {
@@ -103,8 +138,13 @@ export class MapCanvasController {
   getDrawMetrics() {
     const w = this.canvas.width;
     const h = this.canvas.height;
-    if (!this.img) return { baseW: w, baseH: h, drawW: w * this.scale, drawH: h * this.scale, left: 0, top: 0 };
-    const ratio = this.img.naturalWidth / Math.max(1, this.img.naturalHeight);
+    let ratio = null;
+    if (this.atlasSpec) {
+      ratio = this.atlasSpec.aspectRatio;
+    } else if (this.img) {
+      ratio = this.img.naturalWidth / Math.max(1, this.img.naturalHeight);
+    }
+    if (!ratio) return { baseW: w, baseH: h, drawW: w * this.scale, drawH: h * this.scale, left: 0, top: 0 };
     let baseW = w;
     let baseH = w / ratio;
     if (baseH > h) { baseH = h; baseW = h * ratio; }
@@ -146,6 +186,161 @@ export class MapCanvasController {
     this.draw();
   }
 
+  drawVectorAtlas(ctx, m, dpr) {
+    const spec = this.atlasSpec;
+    const dark = !document.body.classList.contains('theme-light');
+    const seaColor = dark ? '#0E1A2B' : '#C5DCE6';
+    const gridColor = dark ? '#1A2D44' : '#AECBD8';
+    const landColor = dark ? '#22252D' : '#EBE0C8';
+    const coastStroke = dark ? '#5D7694' : '#8C7B60';
+    const forestColor = dark ? '#1C3028' : '#C8D6B4';
+    const desertColor = dark ? '#332B20' : '#E3D0A8';
+    const riverColor = dark ? '#28537A' : '#77ACC4';
+    const roadColor = dark ? '#B5925B' : '#8C6239';
+    const mountainColor = dark ? '#565E70' : '#9E8D76';
+    const textMain = dark ? '#F2F4F8' : '#1F1C18';
+    const textMuted = dark ? '#9AA2B6' : '#574F43';
+
+    const tx = (nx) => m.left + nx * m.drawW;
+    const ty = (ny) => m.top + ny * m.drawH;
+    const drawPoly = (poly) => {
+      ctx.beginPath();
+      poly.points.forEach(([px, py], i) => {
+        if (i === 0) ctx.moveTo(tx(px), ty(py));
+        else ctx.lineTo(tx(px), ty(py));
+      });
+      if (poly.closed) ctx.closePath();
+    };
+
+    // Sea fill
+    ctx.fillStyle = seaColor;
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    // Subtle cartographic grid
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1 * dpr;
+    for (let i = 1; i <= 9; i++) {
+      const f = i / 10;
+      ctx.beginPath(); ctx.moveTo(tx(f), ty(0)); ctx.lineTo(tx(f), ty(1)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(tx(0), ty(f)); ctx.lineTo(tx(1), ty(f)); ctx.stroke();
+    }
+
+    // Landmasses
+    for (const poly of spec.landMasses) {
+      drawPoly(poly);
+      ctx.fillStyle = landColor;
+      ctx.fill();
+      ctx.strokeStyle = coastStroke;
+      ctx.lineWidth = 2 * dpr * Math.min(this.scale, 2.2);
+      ctx.stroke();
+    }
+
+    // Deserts / Moorlands
+    ctx.fillStyle = desertColor;
+    for (const poly of spec.deserts) { drawPoly(poly); ctx.fill(); }
+
+    // Forests
+    ctx.fillStyle = forestColor;
+    for (const poly of spec.forests) { drawPoly(poly); ctx.fill(); }
+
+    // Rivers & Inland Seas
+    for (const poly of spec.rivers) {
+      drawPoly(poly);
+      if (poly.closed) {
+        ctx.fillStyle = riverColor;
+        ctx.fill();
+        ctx.strokeStyle = coastStroke;
+        ctx.lineWidth = 1.4 * dpr;
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = riverColor;
+        ctx.lineWidth = 2.4 * dpr * Math.min(this.scale, 2);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+    }
+
+    // Trade Roads (dashed golden-brown)
+    ctx.save();
+    ctx.strokeStyle = roadColor;
+    ctx.lineWidth = 1.6 * dpr * Math.min(this.scale, 2);
+    ctx.setLineDash([5 * dpr, 4 * dpr]);
+    for (const poly of spec.roads) { drawPoly(poly); ctx.stroke(); }
+    ctx.restore();
+
+    // Mountain Peaks
+    const peak = 8 * dpr * Math.min(this.scale, 2.2);
+    for (const [mx, my] of spec.mountains) {
+      const cx = tx(mx), cy = ty(my);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - peak);
+      ctx.lineTo(cx + peak * 0.9, cy + peak * 0.65);
+      ctx.lineTo(cx - peak * 0.9, cy + peak * 0.65);
+      ctx.closePath();
+      ctx.fillStyle = dark ? 'rgba(86,94,112,0.72)' : 'rgba(158,141,118,0.68)';
+      ctx.fill();
+      ctx.strokeStyle = mountainColor;
+      ctx.lineWidth = 1.2 * dpr;
+      ctx.stroke();
+    }
+
+    // Map border frame & subtle compass rose
+    ctx.strokeStyle = coastStroke;
+    ctx.lineWidth = 2 * dpr;
+    ctx.strokeRect(tx(0), ty(0), m.drawW, m.drawH);
+
+    const ccx = tx(0.09), ccy = ty(0.11);
+    const cr = 14 * dpr * Math.min(this.scale, 1.8);
+    ctx.beginPath(); ctx.arc(ccx, ccy, cr, 0, Math.PI * 2);
+    ctx.strokeStyle = coastStroke; ctx.lineWidth = 1.3 * dpr; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ccx, ccy - cr * 1.25); ctx.lineTo(ccx, ccy + cr * 1.25);
+    ctx.strokeStyle = roadColor; ctx.lineWidth = 1.8 * dpr; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ccx - cr, ccy); ctx.lineTo(ccx + cr, ccy);
+    ctx.strokeStyle = coastStroke; ctx.lineWidth = 1.2 * dpr; ctx.stroke();
+    ctx.fillStyle = roadColor;
+    ctx.font = `700 ${9.5 * dpr}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('N', ccx, ccy - cr * 1.3);
+
+    // Landmarks (cities, regions, seas)
+    for (const lm of spec.landmarks) {
+      const lx = tx(lm.x), ly = ty(lm.y);
+      const isSelected = this.selectedLandmark && this.selectedLandmark.name === lm.name;
+      if (lm.kind === 'SEA' || lm.kind === 'REGION') {
+        ctx.font = `italic 600 ${(lm.kind === 'SEA' ? 11.5 : 10.5) * dpr}px Georgia, serif`;
+        ctx.fillStyle = lm.kind === 'SEA' ? (dark ? '#7FB3D5' : '#2C5C78') : (isSelected ? '#FACC15' : textMuted);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lm.name, lx, ly);
+      } else {
+        const dotR = (lm.kind === 'METROPOLIS' ? 5.2 : lm.kind === 'CITY' ? 4 : 3.2) * dpr;
+        ctx.beginPath();
+        ctx.arc(lx, ly, dotR + (isSelected ? 2.5 * dpr : 0), 0, Math.PI * 2);
+        ctx.fillStyle = isSelected ? '#FACC15' : (lm.kind === 'METROPOLIS' ? '#E05A6D' : lm.kind === 'LANDMARK' ? '#B68CFF' : '#F5B041');
+        ctx.fill();
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.strokeStyle = dark ? '#0D111A' : '#FFFDF8';
+        ctx.stroke();
+
+        ctx.font = `${lm.kind === 'METROPOLIS' ? '700' : '600'} ${(lm.kind === 'METROPOLIS' ? 11 : 10) * dpr}px system-ui, sans-serif`;
+        const tw = ctx.measureText(lm.name).width;
+        const pad = 4 * dpr;
+        const bh = 15 * dpr;
+        const bx = lx - tw / 2 - pad;
+        const by = ly - dotR - bh - 3 * dpr;
+        ctx.fillStyle = dark ? 'rgba(13,17,26,0.78)' : 'rgba(255,253,248,0.82)';
+        ctx.beginPath();
+        ctx.roundRect(bx, by, tw + pad * 2, bh, 4 * dpr);
+        ctx.fill();
+        ctx.fillStyle = isSelected ? '#FACC15' : textMain;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lm.name, lx, by + bh / 2);
+      }
+    }
+  }
+
   draw() {
     if (!this.canvas) return;
     const ctx = this.canvas.getContext('2d');
@@ -157,7 +352,9 @@ export class MapCanvasController {
     ctx.fillRect(0, 0, w, h);
 
     const m = this.getDrawMetrics();
-    if (this.img) {
+    if (this.atlasSpec) {
+      this.drawVectorAtlas(ctx, m, dpr);
+    } else if (this.img) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(this.img, m.left, m.top, m.drawW, m.drawH);
@@ -229,9 +426,11 @@ export class MapCanvasController {
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.pointers.size === 1) {
         this.dragging = true;
+        this.moved = false;
         this.lastPt = { x: e.clientX, y: e.clientY };
       } else if (this.pointers.size === 2) {
         this.dragging = false;
+        this.moved = true;
         const pts = [...this.pointers.values()];
         this.lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       }
@@ -252,17 +451,37 @@ export class MapCanvasController {
         }
         this.lastPinchDist = dist;
       } else if (this.dragging && this.lastPt) {
-        this.offsetX += (e.clientX - this.lastPt.x) * dpr;
-        this.offsetY += (e.clientY - this.lastPt.y) * dpr;
+        const dx = e.clientX - this.lastPt.x;
+        const dy = e.clientY - this.lastPt.y;
+        if (Math.hypot(dx, dy) > 3) this.moved = true;
+        this.offsetX += dx * dpr;
+        this.offsetY += dy * dpr;
         this.lastPt = { x: e.clientX, y: e.clientY };
         this.draw();
       }
     });
 
     const endPtr = (e) => {
+      const wasTap = !this.moved && this.pointers.size === 1 && e.type === 'pointerup';
       this.pointers.delete(e.pointerId);
       if (this.pointers.size < 2) this.lastPinchDist = 0;
       if (this.pointers.size === 0) { this.dragging = false; this.lastPt = null; }
+      if (wasTap && this.atlasSpec) {
+        const rect = c.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const px = (e.clientX - rect.left) * dpr;
+        const py = (e.clientY - rect.top) * dpr;
+        const m = this.getDrawMetrics();
+        let best = null;
+        let bestDist = 26 * dpr;
+        for (const lm of this.atlasSpec.landmarks) {
+          const d = Math.hypot(px - (m.left + lm.x * m.drawW), py - (m.top + lm.y * m.drawH));
+          if (d < bestDist) { bestDist = d; best = lm; }
+        }
+        this.selectedLandmark = best;
+        this.updateLandmarkBanner();
+        this.draw();
+      }
     };
     c.addEventListener('pointerup', endPtr);
     c.addEventListener('pointercancel', endPtr);
@@ -287,5 +506,8 @@ export class MapCanvasController {
 }
 
 export function getLandmarksForMap(mapObj) {
-  return mapObj && mapObj.builtInKey === 'FAERUN_HD' ? FAERUN_HD_LANDMARKS : [];
+  if (!mapObj) return [];
+  if (isIllustratedFaerun(mapObj)) return FAERUN_HD_LANDMARKS;
+  const spec = getAtlasSpec(mapObj);
+  return spec ? spec.landmarks : [];
 }

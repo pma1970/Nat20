@@ -38,7 +38,7 @@ trigger: always_on
   - `web/index.html`, `web/manifest.webmanifest`, `web/sw.js` — Shell PWA offline-first con icona Nat20 (`web/assets/icon-192.png`, `icon-512.png`).
   - `web/styles.css` — Tema *Obsidian Slate* scuro / *Parchment* chiaro, layout adattivo 3 colonne / 2 colonne / smartphone, barre di scorrimento sottili custom (`::-webkit-scrollbar` + `.row-scroll` senza barra orizzontale) e layout stampa PDF A4 (`@media print`).
   - `web/js/dnd-logic.js`, `storage.js`, `compendium-data.js`, `icons.js` — Port 1:1 della logica D&D 5e, dadi, persistenza `localStorage`/`IndexedDB`, regole/opzioni di classe e icone SVG offline.
-  - `web/js/sections.js`, `compendium-ui.js`, `maps-ui.js`, `modals.js`, `app.js` — Tutte le sezioni scheda, Compendio a 5 schede, Mappe HD `<canvas>` (zoom 12×, pin, rinomina, importazione immagini), modali CRUD e stato reattivo.
+  - `web/js/sections.js`, `compendium-ui.js`, `maps-ui.js`, `modals.js`, `app.js` — Tutte le sezioni scheda, Compendio a 5 schede, Mappe `<canvas>` (*Faerûn HD* + atlanti vettoriali *Costa della Spada* e *Faerûn*, zoom 12×, luoghi cliccabili, pin, rinomina, importazione immagini), modali CRUD e stato reattivo.
   - `web/assets/data/` + `web/assets/maps/faerun_5e.jpg` — Copie sincronizzate di `srd_5e_spells.json`, `srd_5e_creatures.json`, `srd_5e_items.json`, `seed_characters.json` e mappa Faerûn HD.
   - `.github/workflows/deploy-pages.yml` — Deploy automatico di `web/` su GitHub Pages (`https://pma1970.github.io/Nat20/`) ad ogni push su `main`.
 

@@ -8,7 +8,7 @@ Ecosistema **100% locale e offline** per gestire le schede personaggio di D&D 5e
 ---
 
 ## Versione Web SPA / PWA Offline (`web/`) — iPhone, iPad, PC, Mac e Android
-Nella cartella [`web/`](web/) è presente la **Single Page Application / Progressive Web App** di **Nat20** con parità 1:1 rispetto all'app Android (Vista Tavolo 3 colonne, Compendio bilingue a 5 schede, Mappe HD interattive con zoom 12×, Lancia-dadi, Riposi, TS Morte, Concentrazione automatica, Export/Import JSON 100% compatibile con Android, Stampa PDF A4, avviso aggiornamento automatico e Service Worker offline).
+Nella cartella [`web/`](web/) è presente la **Single Page Application / Progressive Web App** di **Nat20** con parità 1:1 rispetto all'app Android (Vista Tavolo 3 colonne, Compendio bilingue a 5 schede, tutte e 3 le Mappe interattive dei Forgotten Realms — *Faerûn HD*, *Costa della Spada* e *Faerûn Atlante* — con zoom 12×, Lancia-dadi, Riposi, TS Morte, Concentrazione automatica, Export/Import JSON 100% compatibile con Android, Stampa PDF A4 integrale, avviso aggiornamento automatico e Service Worker offline).
 
 - **Live su GitHub Pages**: **[https://pma1970.github.io/Nat20/](https://pma1970.github.io/Nat20/)** (installabile offline su iPhone/iPad/PC tramite *"Aggiungi a schermata Home"* / *"Installa app"*).
 - **Deploy automatico**: il workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) aggiorna automaticamente GitHub Pages ad ogni `git push` su `main`.

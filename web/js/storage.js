@@ -64,9 +64,24 @@ export async function loadInitialVault() {
     try {
       const parsed = JSON.parse(saved);
       if (parsed && Array.isArray(parsed.characters) && parsed.characters.length > 0) {
+        const seedMaps = defaultMaps();
         if (!Array.isArray(parsed.maps) || parsed.maps.length === 0) {
-          parsed.maps = defaultMaps();
+          parsed.maps = seedMaps;
           parsed.activeMapId = parsed.maps[0].id;
+        } else {
+          // Ensure all built-in maps exist (including Costa della Spada & Faerûn Atlante) without duplicating legacy FAERUN_HD
+          const existingKeys = new Set(parsed.maps.map(m =>
+            m.builtInKey === 'FAERUN_HD' ? 'forgotten_realms_faerun_illustrated' : m.builtInKey
+          ).filter(Boolean));
+          let changed = false;
+          for (const sm of seedMaps) {
+            if (!existingKeys.has(sm.builtInKey)) {
+              parsed.maps.push(sm);
+              changed = true;
+            }
+          }
+          if (!parsed.activeMapId) parsed.activeMapId = parsed.maps[0].id;
+          if (changed) saveVault(parsed);
         }
         return parsed;
       }
