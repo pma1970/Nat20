@@ -84,3 +84,10 @@ Il workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-page
 1. Su GitHub vai su **Settings → Pages**.
 2. Alla voce **Build and deployment → Source** seleziona **GitHub Actions**.
 3. Dopo il primo deploy l'app sarà raggiungibile su: **`https://pma1970.github.io/Nat20/`** (e installabile offline su iPhone/iPad/PC tramite *"Aggiungi a schermata Home"* / *"Installa app"*).
+
+---
+
+## Licenza & Attribuzioni D&D 5e
+- **Codice & Applicazione Nat20**: **Uso gratuito personale e non commerciale — Tutti i diritti riservati** (`Copyright © 2026 MastroPaolo`). Vedi il file [LICENSE](LICENSE) per i dettagli completi.
+- **SRD 5.1 (Compendio)**: *This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at `https://dnd.wizards.com/resources/systems-reference-document`. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License (`CC-BY-4.0`).*
+- **Fan Content Policy**: *Nat20 è un contenuto non ufficiale realizzato da fan, gratuito e senza fini di lucro, non approvato né sponsorizzato da Wizards of the Coast. Parti dei materiali utilizzati sono proprietà di Wizards of the Coast (`©Wizards of the Coast LLC`).*
