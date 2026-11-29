@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -153,6 +154,10 @@ private fun CreaturesCompendiumTab(
     var selectedType by remember { mutableStateOf<String?>(null) }
     var typeMenuExpanded by remember { mutableStateOf(false) }
     var showFilters by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(showFilters) {
+        if (showFilters) listState.animateScrollToItem(0)
+    }
     val activeFilterCount = listOf(mode != CreatureMode.ALL, maxCr != null, excludeFly, excludeSwim, selectedType != null).count { it }
 
     val availableTypes = remember(creatures) {
@@ -231,6 +236,7 @@ private fun CreaturesCompendiumTab(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(bottom = 20.dp)
@@ -647,6 +653,10 @@ private fun ItemsCompendiumTab(
     var selectedRarity by remember { mutableStateOf<String?>(null) }
     var onlyAttunement by remember { mutableStateOf(false) }
     var showFilters by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(showFilters) {
+        if (showFilters) listState.animateScrollToItem(0)
+    }
     val activeFilterCount = listOf(selectedKind != null, selectedRarity != null, onlyAttunement).count { it }
 
     val rarities = listOf("Comune", "Non Comune", "Raro", "Molto Raro", "Leggendario")
@@ -713,6 +723,7 @@ private fun ItemsCompendiumTab(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(bottom = 20.dp)

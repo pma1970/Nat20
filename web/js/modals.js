@@ -1,4 +1,5 @@
 // All Modals & Editors for Nat20 Web SPA
+export const APP_VERSION = '1.2.0';
 import { icon } from './icons.js';
 import { esc } from './sections.js';
 import {
@@ -57,7 +58,8 @@ export function renderModal(state) {
            <button class="btn" data-action="export-char-json">${icon('download', 15)} Esporta PG (.json)</button>
            <button class="btn" data-action="export-vault-json">${icon('download', 15)} Backup Archivio</button>
          </div>
-         <button class="btn full" data-action="trigger-import-json">${icon('upload', 15)} Importa Scheda / Backup JSON (anche da Android!)</button>`
+         <button class="btn full" data-action="trigger-import-json">${icon('upload', 15)} Importa Scheda / Backup JSON (anche da Android!)</button>
+         <div style="text-align:center;font-size:11.5px;color:var(--text-muted);padding-top:4px">Nat20 v${APP_VERSION} (Web PWA) • 100% Locale &amp; Offline</div>`
       );
     }
 

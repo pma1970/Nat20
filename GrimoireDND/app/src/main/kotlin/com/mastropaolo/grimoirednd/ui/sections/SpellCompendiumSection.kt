@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,6 +53,13 @@ fun SpellCompendiumSectionContent(
     var onlyConcentration by remember { mutableStateOf(false) }
     var schoolMenuExpanded by remember { mutableStateOf(false) }
     var showFilters by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(showFilters) {
+        if (showFilters) {
+            listState.animateScrollToItem(0)
+        }
+    }
 
     val activeFilterCount = listOf(
         selectedClass != null || onlyCharacterClasses,
@@ -195,6 +203,7 @@ fun SpellCompendiumSectionContent(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),

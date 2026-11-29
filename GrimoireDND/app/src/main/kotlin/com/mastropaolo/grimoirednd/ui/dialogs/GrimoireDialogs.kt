@@ -515,6 +515,19 @@ fun CharacterVaultDialog(
                     Spacer(Modifier.width(6.dp))
                     Text("Importa Scheda o Archivio (.json)")
                 }
+
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val appVersion = remember(ctx) {
+                    runCatching {
+                        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
+                    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "1.2.0"
+                }
+                Text(
+                    text = "Nat20 v$appVersion (Android) • 100% Locale & Offline",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp)
+                )
             }
         },
         confirmButton = {

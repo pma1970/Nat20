@@ -691,10 +691,14 @@ document.addEventListener('click', (e) => {
     case 'set-comp-tab': state.ui.compendiumTab = target.dataset.tab; render(); break;
     case 'toggle-comp-filters': {
       const t = target.dataset.target;
-      if (t === 'spell') state.ui.compSpell.showFilters = !state.ui.compSpell.showFilters;
-      else if (t === 'creature') state.ui.compCreature.showFilters = !state.ui.compCreature.showFilters;
-      else if (t === 'item') state.ui.compItem.showFilters = !state.ui.compItem.showFilters;
+      let opened = false;
+      if (t === 'spell') { state.ui.compSpell.showFilters = !state.ui.compSpell.showFilters; opened = state.ui.compSpell.showFilters; }
+      else if (t === 'creature') { state.ui.compCreature.showFilters = !state.ui.compCreature.showFilters; opened = state.ui.compCreature.showFilters; }
+      else if (t === 'item') { state.ui.compItem.showFilters = !state.ui.compItem.showFilters; opened = state.ui.compItem.showFilters; }
       render();
+      if (opened) {
+        document.querySelector('.scroll-pane')?.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       break;
     }
     case 'toggle-comp-expand': {
@@ -1222,7 +1226,18 @@ async function init() {
   render();
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            showToast('Nuova versione di Nat20 pronta! Ricarica la pagina per aggiornare.');
+            render();
+          }
+        });
+      });
+    }).catch(() => {});
   }
 }
 
