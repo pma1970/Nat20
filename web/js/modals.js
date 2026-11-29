@@ -249,16 +249,70 @@ export function renderModal(state) {
       );
     }
 
-    case 'BASTION':
+    case 'BASTION': {
+      const spRes = (ch.resources || []).find(r => (r.name || '').toLowerCase().includes('stregoneria') || (r.name || '').toLowerCase().includes('sorcery'));
+      const wardRes = (ch.resources || []).find(r => (r.name || '').toLowerCase().includes('bastion'));
+      const curSp = spRes ? spRes.current : 0;
+      const curWard = wardRes ? wardRes.current : 0;
+      const maxWard = wardRes ? wardRes.max : 5;
       return modalShell(
         'Bastion of Law (Clockwork Soul)',
         `<div class="stack">
-          <div style="font-size:12.5px;color:var(--text-muted)">Spendi 1–5 Punti Stregoneria per creare uno scudo di d8; quando il bersaglio subisce danni puoi tirare i d8 e ridurre il danno!</div>
-          <div class="row-wrap">
-            ${[1, 2, 3, 4, 5].map(n => `<button class="btn tonal" data-action="roll-formula" data-title="Bastion of Law (${n}d8)" data-formula="${n}d8">Tira ${n}d8</button>`).join('')}
+          <div class="subcard row-between">
+            <span>Punti Stregoneria disponibili: <strong>${curSp}</strong></span>
+            <span>Dadi Scudo attivi: <strong style="color:var(--cyan)">${curWard}/${maxWard} d8</strong></span>
+          </div>
+          <div class="subcard stack-sm">
+            <strong>1. Carica lo Scudo (spendi 1–5 SP)</strong>
+            <div class="row-wrap">
+              ${[1, 2, 3, 4, 5].map(n => `<button class="btn tonal sm" ${curSp < n ? 'disabled' : ''} data-action="charge-bastion" data-n="${n}">Carica ${n} d8 (-${n} SP)</button>`).join('')}
+            </div>
+          </div>
+          <div class="subcard stack-sm">
+            <strong>2. Riduci danno subito (tira d8)</strong>
+            <div class="row-wrap">
+              ${[1, 2, 3, 4, 5].map(n => `<button class="btn ${curWard >= n ? 'primary' : ''} sm" data-action="roll-bastion-ward" data-n="${n}">Tira ${n}d8</button>`).join('')}
+            </div>
           </div>
         </div>`
       );
+    }
+
+    case 'EDIT_SPELLCASTING': {
+      const sc = ch.spellcasting || { enabled: true, classLabel: ch.classes[0]?.className || 'Incantatore', ability: 'CHA', saveDcOverride: null, attackBonusOverride: null, pactMagic: null, standardSlots: [], spells: [] };
+      const pm = sc.pactMagic || { slotLevel: 1, maxSlots: 0, usedSlots: 0 };
+      const stdMap = Object.fromEntries((sc.standardSlots || []).map(s => [s.level, s.maxSlots]));
+      return modalShell(
+        'Configura Slot & Magia',
+        `<form id="modal-form" data-submit="save-spellcasting" class="stack">
+          <label class="row"><input type="checkbox" name="enabled" ${sc.enabled ? 'checked' : ''} /> Incantatore attivo</label>
+          <div class="form-grid-2">
+            <div class="field"><label>Etichetta Classe</label><input class="input" name="classLabel" value="${esc(sc.classLabel || '')}" /></div>
+            <div class="field"><label>Caratteristica Magia</label>
+              <select class="select" name="ability">${ABILITIES.map(a => `<option value="${a.key}" ${sc.ability === a.key ? 'selected' : ''}>${a.nameIt} (${a.shortIt})</option>`).join('')}</select>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field"><label>Override CD (opz.)</label><input class="input" type="number" name="dcOverride" value="${sc.saveDcOverride ?? ''}" placeholder="Auto" /></div>
+            <div class="field"><label>Override Attacco (opz.)</label><input class="input" type="number" name="atkOverride" value="${sc.attackBonusOverride ?? ''}" placeholder="Auto" /></div>
+          </div>
+          <div class="subcard stack-sm">
+            <strong style="color:var(--violet)">Pact Magic (Warlock — Riposo Breve)</strong>
+            <div class="form-grid-2">
+              <div class="field"><label>Max Slot Pact (0 = disattivo)</label><input class="input" type="number" name="pactMax" min="0" max="6" value="${pm.maxSlots || 0}" /></div>
+              <div class="field"><label>Livello Slot Pact (1–5)</label><input class="input" type="number" name="pactLevel" min="1" max="5" value="${pm.slotLevel || 1}" /></div>
+            </div>
+          </div>
+          <div class="subcard stack-sm">
+            <strong>Slot Standard (Riposo Lungo) — Max per Livello</strong>
+            <div class="form-grid-3">
+              ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => `<div class="field"><label>${l}° Liv.</label><input class="input" type="number" name="slot_${l}" min="0" max="9" value="${stdMap[l] || 0}" /></div>`).join('')}
+            </div>
+          </div>
+        </form>`,
+        `<button class="btn" data-action="close-modal">Annulla</button><button class="btn primary" type="submit" form="modal-form">Salva Slot</button>`
+      );
+    }
 
     case 'LEVEL_UP': {
       const c0 = ch.classes[0];
@@ -279,18 +333,28 @@ export function renderModal(state) {
     }
 
     case 'EDIT_CHAR': {
-      const c0 = ch.classes[0] || { className: 'Avventuriero', subclass: '', level: 1, hitDie: 8 };
+      const classes = m.draftClasses || ch.classes || [{ className: 'Avventuriero', subclass: '', level: 1, hitDie: 8 }];
       return modalShell(
         'Modifica Scheda Personaggio',
         `<form id="modal-form" data-submit="edit-char" class="stack">
+          <input type="hidden" name="classCount" value="${classes.length}" />
           <div class="form-grid-2">
             <div class="field"><label>Nome</label><input class="input" name="name" value="${esc(ch.name)}" required /></div>
             <div class="field"><label>Specie</label><input class="input" name="species" value="${esc(ch.species)}" /></div>
           </div>
-          <div class="form-grid-3">
-            <div class="field"><label>Classe</label><input class="input" name="className" value="${esc(c0.className)}" /></div>
-            <div class="field"><label>Sottoclasse</label><input class="input" name="subclass" value="${esc(c0.subclass || '')}" /></div>
-            <div class="field"><label>Livello</label><input class="input" type="number" name="level" min="1" max="20" value="${c0.level}" /></div>
+          <div class="subcard stack-sm">
+            <div class="row-between">
+              <strong>Classi & Multiclasse (${classes.length})</strong>
+              <button class="btn tonal sm" type="button" data-action="add-multiclass-row">${icon('plus', 14)} Multiclasse</button>
+            </div>
+            ${classes.map((cls, i) => `
+              <div class="row" style="gap:6px;align-items:flex-end">
+                <div class="field" style="flex:1.2"><label>Classe ${i + 1}</label><input class="input" name="cls_name_${i}" value="${esc(cls.className)}" required /></div>
+                <div class="field" style="flex:1.2"><label>Sottoclasse</label><input class="input" name="cls_sub_${i}" value="${esc(cls.subclass || '')}" /></div>
+                <div class="field" style="width:62px"><label>Liv.</label><input class="input" type="number" name="cls_lvl_${i}" min="1" max="20" value="${cls.level}" /></div>
+                <div class="field" style="width:62px"><label>DV</label><input class="input" type="number" name="cls_hd_${i}" min="4" max="12" step="2" value="${cls.hitDie || 8}" /></div>
+                ${classes.length > 1 ? `<button class="icon-btn sm danger" type="button" data-action="remove-multiclass-row" data-idx="${i}" title="Rimuovi classe">${icon('close', 15)}</button>` : ''}
+              </div>`).join('')}
           </div>
           <div class="form-grid-3">
             ${ABILITIES.map(a => `<div class="field"><label>${a.shortIt}</label><input class="input" type="number" name="ab_${a.key}" min="1" max="30" value="${ch.abilityScores[a.key] ?? 10}" /></div>`).join('')}

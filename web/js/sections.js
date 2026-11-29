@@ -293,9 +293,12 @@ export function renderSpellsSection(ch, ui) {
       <div class="stack">
         <div class="section-header">
           <div><h2 class="section-title">Grimorio & Magia</h2><div class="section-sub">Incantatore non attivo</div></div>
-          <button class="btn tonal sm" data-action="add-spell">${icon('plus', 14)} Aggiungi</button>
+          <div class="row" style="gap:4px">
+            <button class="icon-btn" data-action="open-edit-spellcasting" title="Configura slot magia">${icon('tune', 18)}</button>
+            <button class="btn tonal sm" data-action="add-spell">${icon('plus', 14)} Aggiungi</button>
+          </div>
         </div>
-        <div class="card" style="color:var(--text-muted)">Questo personaggio non ha incantesimi attivi. Puoi aggiungerne uno dal <strong>Compendio</strong> oppure con il pulsante +.</div>
+        <div class="card" style="color:var(--text-muted)">Questo personaggio non ha incantesimi attivi. Usa l'icona ingranaggio per configurare slot (Standard o Pact Magic) o aggiungine uno dal <strong>Compendio</strong>.</div>
       </div>`;
   }
 
@@ -405,7 +408,10 @@ export function renderSpellsSection(ch, ui) {
           <h2 class="section-title">Grimorio & Magia</h2>
           <div class="section-sub">${esc(sc.classLabel || 'Incantatore')} • ${ABILITY_MAP[sc.ability]?.nameIt || sc.ability}</div>
         </div>
-        <button class="icon-btn active" data-action="add-spell" title="Aggiungi incantesimo">${icon('plus', 18)}</button>
+        <div class="row" style="gap:4px">
+          <button class="icon-btn" data-action="open-edit-spellcasting" title="Configura slot magia">${icon('tune', 18)}</button>
+          <button class="icon-btn active" data-action="add-spell" title="Aggiungi incantesimo">${icon('plus', 18)}</button>
+        </div>
       </div>
 
       <div class="form-grid-3">

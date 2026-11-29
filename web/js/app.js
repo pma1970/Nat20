@@ -52,6 +52,27 @@ const state = {
 };
 
 let pendingMapFocus = null;
+let wakeLockSentinel = null;
+
+async function syncWakeLock(enabled) {
+  try {
+    if (enabled && 'wakeLock' in navigator) {
+      if (!wakeLockSentinel) {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+      }
+    } else if (wakeLockSentinel) {
+      await wakeLockSentinel.release();
+      wakeLockSentinel = null;
+    }
+  } catch { /* unsupported or background tab */ }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state.vault?.keepScreenOn) {
+    syncWakeLock(true);
+  }
+});
 const mapController = new MapCanvasController({
   onRequestPinAt: (nx, ny) => {
     state.modal = { type: 'MAP_PIN', nx, ny };
@@ -233,6 +254,7 @@ function render() {
           <button class="icon-btn" data-action="open-dice" title="Lancia dadi">${icon('dice', 19)}</button>
           <button class="icon-btn" data-action="open-rest" title="Riposo">${icon('moon', 19)}</button>
           <button class="icon-btn" data-action="open-edit-char" title="Modifica scheda">${icon('edit', 19)}</button>
+          <button class="icon-btn" data-action="toggle-keep-screen-on" title="Schermo sempre acceso" style="color:${state.vault.keepScreenOn ? 'var(--gold)' : 'var(--text-muted)'}">${icon('bulb', 19)}</button>
           <button class="icon-btn" data-action="toggle-theme" title="Cambia tema">${icon(state.vault.darkTheme ? 'sun' : 'moon', 19)}</button>
         </div>
       </header>
@@ -313,6 +335,12 @@ document.addEventListener('click', (e) => {
       render();
       break;
     case 'toggle-theme': persistVault({ ...state.vault, darkTheme: !state.vault.darkTheme }); break;
+    case 'toggle-keep-screen-on': {
+      const next = !state.vault.keepScreenOn;
+      syncWakeLock(next);
+      persistVault({ ...state.vault, keepScreenOn: next }, next ? 'Schermo sempre acceso attivo' : 'Schermo sempre acceso disattivato');
+      break;
+    }
     case 'close-modal':
     case 'backdrop-close': state.modal = null; render(); break;
     case 'open-vault': state.modal = { type: 'VAULT' }; render(); break;
@@ -321,7 +349,29 @@ document.addEventListener('click', (e) => {
     case 'open-delete-char': state.modal = { type: 'DELETE_CHAR', id: target.dataset.id }; render(); break;
     case 'open-dice': state.modal = { type: 'DICE' }; render(); break;
     case 'open-rest': state.modal = { type: 'REST' }; render(); break;
-    case 'open-edit-char': state.modal = { type: 'EDIT_CHAR' }; render(); break;
+    case 'open-edit-char': state.modal = { type: 'EDIT_CHAR', draftClasses: structuredClone(ch.classes || [{ className: 'Avventuriero', subclass: '', level: 1, hitDie: 8 }]) }; render(); break;
+    case 'open-edit-spellcasting': state.modal = { type: 'EDIT_SPELLCASTING' }; render(); break;
+    case 'add-multiclass-row': {
+      if (state.modal?.type === 'EDIT_CHAR') {
+        const form = document.getElementById('modal-form');
+        const current = readDraftClassesFromForm(form, state.modal.draftClasses);
+        state.modal.draftClasses = [...current, { className: 'Guerriero', subclass: '', level: 1, hitDie: 10 }];
+        render();
+      }
+      break;
+    }
+    case 'remove-multiclass-row': {
+      if (state.modal?.type === 'EDIT_CHAR') {
+        const idx = parseInt(target.dataset.idx, 10);
+        const form = document.getElementById('modal-form');
+        const current = readDraftClassesFromForm(form, state.modal.draftClasses);
+        if (current.length > 1) {
+          state.modal.draftClasses = current.filter((_, i) => i !== idx);
+          render();
+        }
+      }
+      break;
+    }
     case 'open-hp-modal': state.modal = { type: 'HP_MODAL' }; render(); break;
     case 'open-temp-ac': state.modal = { type: 'TEMP_AC' }; render(); break;
     case 'open-conditions': state.modal = { type: 'CONDITIONS' }; render(); break;
@@ -482,6 +532,32 @@ document.addEventListener('click', (e) => {
       if (next) updateActiveChar(() => next, `Slot ${lvl}° convertito in +${lvl} SP`);
       break;
     }
+    case 'charge-bastion': {
+      const n = parseInt(target.dataset.n, 10);
+      updateActiveChar(c => {
+        const sp = (c.resources || []).find(r => (r.name || '').toLowerCase().includes('stregoneria') || (r.name || '').toLowerCase().includes('sorcery'));
+        if (!sp || sp.current < n) return c;
+        sp.current -= n;
+        let ward = (c.resources || []).find(r => (r.name || '').toLowerCase().includes('bastion'));
+        if (ward) {
+          ward.current = Math.min(ward.max, n);
+        } else {
+          c.resources = [...(c.resources || []), { id: uid(), name: 'Bastion of Law (d8)', current: n, max: 5, recovery: 'LONG_REST', category: 'Classe', description: 'Scudo Clockwork Soul', resetToZeroOnRest: true }];
+        }
+        return c;
+      }, `Bastion of Law caricato con ${n} d8 (-${n} SP)`);
+      break;
+    }
+    case 'roll-bastion-ward': {
+      const n = parseInt(target.dataset.n, 10);
+      pushRoll(rollFormula(`Bastion of Law (${n}d8)`, `${n}d8`));
+      updateActiveChar(c => {
+        const ward = (c.resources || []).find(r => (r.name || '').toLowerCase().includes('bastion'));
+        if (ward) ward.current = Math.max(0, ward.current - n);
+        return c;
+      });
+      break;
+    }
     case 'set-death-saves':
       updateActiveChar(c => {
         c.combat.deathSaveSuccesses = parseInt(target.dataset.succ, 10);
@@ -621,6 +697,10 @@ document.addEventListener('click', (e) => {
     case 'comp-spell-only-pg': state.ui.compSpell.onlyPg = !state.ui.compSpell.onlyPg; if (state.ui.compSpell.onlyPg) state.ui.compSpell.cls = ''; render(); break;
     case 'comp-spell-lvl': state.ui.compSpell.level = target.dataset.val === '' ? null : parseInt(target.dataset.val, 10); render(); break;
     case 'comp-spell-flag': state.ui.compSpell[target.dataset.key] = !state.ui.compSpell[target.dataset.key]; render(); break;
+    case 'comp-spell-reset':
+      state.ui.compSpell = { query: '', cls: '', onlyPg: false, level: null, school: '', bonus: false, reaction: false, ritual: false, conc: false, limit: 80 };
+      render();
+      break;
     case 'clear-comp-creature-query': state.ui.compCreature.query = ''; render(); break;
     case 'comp-creature-mode': state.ui.compCreature.mode = target.dataset.val; render(); break;
     case 'comp-creature-cr': state.ui.compCreature.maxCr = target.dataset.val === '' ? null : parseFloat(target.dataset.val); render(); break;
@@ -841,7 +921,20 @@ document.addEventListener('submit', (e) => {
       updateActiveChar(c => {
         c.name = String(fd.get('name') || c.name).trim();
         c.species = String(fd.get('species') || '').trim();
-        c.classes[0] = { ...c.classes[0], className: String(fd.get('className') || 'Avventuriero').trim(), subclass: String(fd.get('subclass') || '').trim(), level: Math.max(1, parseInt(fd.get('level') || '1', 10)) };
+        const cnt = Math.max(1, parseInt(fd.get('classCount') || '1', 10));
+        const newClasses = [];
+        for (let i = 0; i < cnt; i++) {
+          const cn = String(fd.get(`cls_name_${i}`) || '').trim();
+          if (cn) {
+            newClasses.push({
+              className: cn,
+              subclass: String(fd.get(`cls_sub_${i}`) || '').trim(),
+              level: Math.max(1, Math.min(20, parseInt(fd.get(`cls_lvl_${i}`) || '1', 10))),
+              hitDie: Math.max(4, Math.min(12, parseInt(fd.get(`cls_hd_${i}`) || '8', 10)))
+            });
+          }
+        }
+        if (newClasses.length > 0) c.classes = newClasses;
         for (const ab of ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA']) {
           c.abilityScores[ab] = Math.max(1, Math.min(30, parseInt(fd.get(`ab_${ab}`) || '10', 10)));
         }
@@ -853,6 +946,39 @@ document.addEventListener('submit', (e) => {
         return c;
       }, 'Scheda aggiornata');
       break;
+    case 'save-spellcasting': {
+      state.modal = null;
+      const enabled = fd.get('enabled') === 'on';
+      const classLabel = String(fd.get('classLabel') || '').trim();
+      const ability = fd.get('ability') || 'CHA';
+      const dcRaw = String(fd.get('dcOverride') || '').trim();
+      const atkRaw = String(fd.get('atkOverride') || '').trim();
+      const pactMax = Math.max(0, parseInt(fd.get('pactMax') || '0', 10));
+      const pactLevel = Math.max(1, Math.min(5, parseInt(fd.get('pactLevel') || '1', 10)));
+      updateActiveChar(c => {
+        const prev = c.spellcasting || { spells: [], standardSlots: [] };
+        const stdSlots = [];
+        for (let l = 1; l <= 9; l++) {
+          const mx = Math.max(0, parseInt(fd.get(`slot_${l}`) || '0', 10));
+          if (mx > 0) {
+            const old = (prev.standardSlots || []).find(s => s.level === l);
+            stdSlots.push({ level: l, maxSlots: mx, usedSlots: old ? Math.min(old.usedSlots, mx) : 0 });
+          }
+        }
+        c.spellcasting = {
+          enabled,
+          classLabel,
+          ability,
+          saveDcOverride: dcRaw === '' ? null : parseInt(dcRaw, 10),
+          attackBonusOverride: atkRaw === '' ? null : parseInt(atkRaw, 10),
+          pactMagic: pactMax > 0 ? { slotLevel: pactLevel, maxSlots: pactMax, usedSlots: Math.min(prev.pactMagic?.usedSlots || 0, pactMax) } : null,
+          standardSlots: stdSlots,
+          spells: prev.spells || []
+        };
+        return c;
+      }, 'Slot magia aggiornati');
+      break;
+    }
     case 'save-attack': {
       const id = String(fd.get('id') || '');
       const item = { id: id || uid(), name: String(fd.get('name')).trim(), hitBonus: String(fd.get('hitBonus')).trim(), damage: String(fd.get('damage')).trim(), damageType: String(fd.get('damageType')).trim(), notes: String(fd.get('notes')).trim(), category: 'WEAPON' };
@@ -1041,6 +1167,22 @@ document.addEventListener('wheel', (e) => {
   }
 }, { passive: false });
 
+function readDraftClassesFromForm(form, fallback) {
+  if (!form) return fallback || [];
+  const fd = new FormData(form);
+  const cnt = Math.max(1, parseInt(fd.get('classCount') || '1', 10));
+  const out = [];
+  for (let i = 0; i < cnt; i++) {
+    out.push({
+      className: String(fd.get(`cls_name_${i}`) || ''),
+      subclass: String(fd.get(`cls_sub_${i}`) || ''),
+      level: Math.max(1, parseInt(fd.get(`cls_lvl_${i}`) || '1', 10)),
+      hitDie: Math.max(4, parseInt(fd.get(`cls_hd_${i}`) || '8', 10))
+    });
+  }
+  return out;
+}
+
 // Bootstrap App
 async function init() {
   wireFileInputs();
@@ -1048,6 +1190,7 @@ async function init() {
   state.vault = vault;
   state.compendium = compendium;
   state.loaded = true;
+  if (vault.keepScreenOn) syncWakeLock(true);
   render();
 
   if ('serviceWorker' in navigator) {

@@ -100,6 +100,8 @@ function renderCompendiumSpells(ch, spells, ui) {
         <button class="chip ${f.reaction ? 'active' : ''}" data-action="comp-spell-flag" data-key="reaction">Reazione</button>
         <button class="chip ${f.ritual ? 'active' : ''}" data-action="comp-spell-flag" data-key="ritual">Rituale [R]</button>
         <button class="chip ${f.conc ? 'active' : ''}" data-action="comp-spell-flag" data-key="conc">Conc. [C]</button>
+        ${(f.query || f.cls || f.onlyPg || f.level !== null || f.school || f.bonus || f.reaction || f.ritual || f.conc)
+          ? `<button class="chip" style="border-color:var(--red);color:var(--red)" data-action="comp-spell-reset">Reset</button>` : ''}
       </div>
 
       <div class="stack-sm">
