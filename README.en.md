@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="web/assets/icon-192.png" alt="Nat20 Logo" width="120" />
+  <img src="web/assets/icon-512.png" alt="Nat20 Logo" width="140" />
 </p>
 
 <h1 align="center">Nat20 — D&amp;D 5e Character Sheet (Android + Web PWA)</h1>
