@@ -1,4 +1,12 @@
-# Nat20 — Scheda Personaggio D&D 5e (Android + Web PWA)
+<p align="center">
+  <img src="web/assets/icon-192.png" alt="Nat20 Logo" width="120" />
+</p>
+
+<h1 align="center">Nat20 — Scheda Personaggio D&amp;D 5e (Android + Web PWA)</h1>
+
+<p align="center">
+  🇮🇹 <strong>Italiano</strong> &nbsp;|&nbsp; 🇬🇧 <a href="README.en.md">English</a>
+</p>
 
 Ecosistema **100% locale e offline** per gestire le schede personaggio di D&D 5e (**2014 + 2024 + Homebrew**) su **Android** (app nativa in Kotlin + Jetpack Compose Material 3) e su **iPhone, iPad, PC e Mac** (Web App / PWA offline su **[https://pma1970.github.io/Nat20/](https://pma1970.github.io/Nat20/)**), senza alcun server esterno.
 
